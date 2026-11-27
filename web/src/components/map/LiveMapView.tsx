@@ -5,6 +5,7 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { Circle, Geofence } from '../../data/types'
+import { useLang } from '../../i18n/lang'
 import type { MapMode } from '../ui/MapOverlays'
 import styles from './LiveMapView.module.css'
 import { GLIDE_MAX_M, boundsOf, distanceM, glideAngle, glideAt, siteFeatures, trailFeature, type LngLat, type MapPin } from './mapGeometry'
@@ -69,6 +70,8 @@ export function LiveMapView({ pins, selectedId, geofences, trail, mode, onSelect
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
+  // Place labels carry words ("… ZONE"), so they are rebuilt when the language changes.
+  const lang = useLang()
   const states = useRef(new Map<string, PinState>())
   const raf = useRef(0)
   const placeMarkers = useRef<Marker[]>([])
@@ -299,7 +302,7 @@ export function LiveMapView({ pins, selectedId, geofences, trail, mode, onSelect
     // Labels for the site zone and named places.
     placeMarkers.current.forEach((m) => m.remove())
     placeMarkers.current = addPlaceMarkers(map, geofences)
-  }, [geofences, ready])
+  }, [geofences, ready, lang])
 
   useEffect(() => {
     if (!ready) return

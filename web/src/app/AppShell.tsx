@@ -3,6 +3,8 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useDataSource } from '../data/DataProvider'
 import { useCanEditLocations, useCanEditTrucks, useCars, useLastMessageAt, useNow } from '../data/hooks'
 import type { ConnectionState } from '../data/source'
+import { LanguageToggle } from '../components/ui/LanguageToggle'
+import { useStrings } from '../i18n/lang'
 import { useSession } from './session'
 import styles from './AppShell.module.css'
 
@@ -25,14 +27,14 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
   )
 }
 
-/** `name` is what screen readers announce; `short` fits under the icon. */
+/** Each tab's words (`name` for screen readers, `short` under the icon) come from the strings by `icon`. */
 const tabs = [
-  { to: '/', name: 'Live map', short: 'Live', icon: 'live', end: true },
-  { to: '/history', name: 'Route history', short: 'History', icon: 'history', end: false },
-  { to: '/dashboard', name: 'Dashboard', short: 'Dashboard', icon: 'dashboard', end: false },
+  { to: '/', icon: 'live', end: true },
+  { to: '/history', icon: 'history', end: false },
+  { to: '/dashboard', icon: 'dashboard', end: false },
 ] as const
 /** Only for admins who may change trucks or locations. */
-const MANAGE_TAB = { to: '/manage', name: 'Manage', short: 'Manage', icon: 'manage', end: false } as const
+const MANAGE_TAB = { to: '/manage', icon: 'manage', end: false } as const
 
 /** Live link state from sources that have one (Traccar). Sources without one count as connected. */
 function useConnection(): ConnectionState {
@@ -50,15 +52,15 @@ function LiveChip() {
   const lastMessageAt = useLastMessageAt()
   const connection = useConnection()
   const now = useNow()
-  const age =
-    lastMessageAt === null ? 'waiting for data' : `updated ${Math.max(0, Math.floor((now - lastMessageAt) / 1000))} s ago`
+  const s = useStrings().shell
+  const age = lastMessageAt === null ? s.waiting : s.updated(Math.max(0, Math.floor((now - lastMessageAt) / 1000)))
   // The first connect is "waiting for data"; only a link that was up and dropped, or a long outage, is worth a warning.
-  const warning = connection === 'offline' ? 'offline' : connection === 'reconnecting' && lastMessageAt !== null ? 'reconnecting' : null
+  const warning = connection === 'offline' ? s.offline : connection === 'reconnecting' && lastMessageAt !== null ? s.reconnecting : null
   return (
     <div className={styles.chip}>
       <span className={styles.chipLabel}>
         <span className={styles.chipDot} aria-hidden="true" />
-        Live
+        {s.live}
       </span>
       <span className={styles.chipAge}>{warning ? `${age} · ${warning}` : age}</span>
     </div>
@@ -67,49 +69,53 @@ function LiveChip() {
 
 function LogoutButton() {
   const session = useSession()
+  const s = useStrings()
   if (!session) return null
   return (
     <button type="button" className={styles.logout} onClick={session.logout}>
       <Icon name="logout" />
-      <span>Log out</span>
+      <span>{s.shell.logout}</span>
     </button>
   )
 }
 
 function Subtitle() {
   const cars = useCars()
-  return <div className={styles.appSub}>{cars.status === 'ready' ? `Mine haulage · ${cars.data.length} trucks` : 'Mine haulage'}</div>
+  const s = useStrings().shell
+  return <div className={styles.appSub}>{cars.status === 'ready' ? s.subtitleTrucks(cars.data.length) : s.subtitle}</div>
 }
 
 export function AppShell() {
   const canEditTrucks = useCanEditTrucks()
   const canEditLocations = useCanEditLocations()
   const canManage = canEditTrucks || canEditLocations
+  const s = useStrings().shell
   return (
     <div className={styles.page}>
       <aside className={styles.rail}>
         <div className={styles.brand}>
-          <div className={styles.logo} title="Haul Truck Tracker">
+          <div className={styles.logo} title={s.appName}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E6F0FF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
               <circle cx="12" cy="10" r="2.5" />
             </svg>
           </div>
           <div className={styles.brandText}>
-            <div className={styles.appName}>Haul Truck Tracker</div>
+            <div className={styles.appName}>{s.appName}</div>
             <Subtitle />
           </div>
         </div>
-        <nav aria-label="Views" className={styles.tabs}>
+        <nav aria-label={s.views} className={styles.tabs}>
           {[...tabs, ...(canManage ? [MANAGE_TAB] : [])].map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={styles.tab} aria-label={t.name}>
+            <NavLink key={t.to} to={t.to} end={t.end} className={styles.tab} aria-label={s.tabs[t.icon].name}>
               <Icon name={t.icon} />
-              <span className={styles.tabLabel}>{t.short}</span>
+              <span className={styles.tabLabel}>{s.tabs[t.icon].short}</span>
             </NavLink>
           ))}
         </nav>
         <div className={styles.railFoot}>
           <LiveChip />
+          <LanguageToggle />
           <LogoutButton />
         </div>
       </aside>

@@ -1,9 +1,8 @@
 // DOM for one car pin. Built by hand because maplibre Markers take a plain element.
-import type { CarStatus } from '../../data/types'
+import { strings } from '../../i18n/lang'
 import styles from './LiveMapView.module.css'
 import type { MapPin } from './mapGeometry'
 
-const statusWord: Record<CarStatus, string> = { moving: 'Moving', parked: 'Parked', nosignal: 'No signal' }
 
 export interface PinElement {
   el: HTMLElement
@@ -48,9 +47,10 @@ export function createPinElement(onClick: () => void): PinElement {
       el.classList.toggle(styles.selected, selected)
       ring.hidden = pin.status !== 'moving'
       badge.textContent = String(pin.index + 1).padStart(2, '0')
-      title.textContent = `${pin.name} · ${statusWord[pin.status]}`
+      const word = strings().common.status[pin.status]
+      title.textContent = `${pin.name} · ${word}`
       detail.textContent = pin.detail
-      el.setAttribute('aria-label', `${pin.name}, ${statusWord[pin.status].toLowerCase()}. ${pin.detail}`)
+      el.setAttribute('aria-label', `${pin.name}, ${word.toLowerCase()}. ${pin.detail}`)
       el.style.zIndex = selected ? '2' : '1'
     },
   }

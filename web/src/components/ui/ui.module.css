@@ -224,3 +224,31 @@
   border: 1px solid var(--line);
   font-weight: 600;
 }
+
+/* Language switch: two small pills, compact enough for the side rail. */
+.langToggle {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+
+.langOption {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.langActive {
+  background: var(--ink);
+  color: var(--bg);
+}

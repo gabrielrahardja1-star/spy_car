@@ -1,5 +1,6 @@
 // OWNED BY: derive agent. Pure functions, no I/O, no Date.now (take `now` as an argument).
 import { config, type Config } from '../config'
+import { strings } from '../i18n/lang'
 import { atLocalHour, dayBounds, formatClock, formatDuration } from './format'
 import type { Car, CarStatus, LiveCar, Position, SignalGap, StripSegment, Stop, Summary, Trip } from './types'
 
@@ -211,20 +212,19 @@ export function openSignalGap(carId: string, position: Position | null, now: num
  * `now` marks the open end ("to now"). No segments (before the workday starts) says so instead of staying silent.
  */
 export function describeStrip(segments: StripSegment[], now: number, tz: string = config.timezone): string {
-  if (segments.length === 0) return 'nothing to show yet'
+  const t = strings()
+  if (segments.length === 0) return t.strip.nothing
   return segments
-    .map((s) => {
-      const label = s.kind === 'moving' ? 'Moving' : s.kind === 'parked' ? 'Parked' : 'No signal'
-      return `${label} ${formatClock(s.startTime, tz)} to ${s.endTime >= now ? 'now' : formatClock(s.endTime, tz)}`
-    })
+    .map((s) => t.strip.span(t.common.status[s.kind], formatClock(s.startTime, tz), s.endTime >= now ? t.common.now : formatClock(s.endTime, tz)))
     .join(', ')
 }
 
 function segmentTitle(kind: CarStatus, start: number, end: number, now: number, tz: string): string {
-  const label = kind === 'moving' ? 'Moving' : kind === 'parked' ? 'Parked' : 'No signal'
+  const t = strings()
+  const label = t.common.status[kind]
   const dur = end - start
-  if (kind !== 'nosignal' && dur < 10 * 60_000) return `${label} ${formatDuration(dur)}`
-  return `${label} ${formatClock(start, tz)} to ${end >= now ? 'now' : formatClock(end, tz)}`
+  if (kind !== 'nosignal' && dur < 10 * 60_000) return t.strip.short(label, formatDuration(dur))
+  return t.strip.span(label, formatClock(start, tz), end >= now ? t.common.now : formatClock(end, tz))
 }
 
 /** Stop list helper: all stops of the given trips flattened, oldest first. */

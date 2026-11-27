@@ -2,6 +2,7 @@
 // Replaced by a real MapLibre map in Phase 3.
 import type { CSSProperties } from 'react'
 import type { CarStatus } from '../../data/types'
+import { strings } from '../../i18n/lang'
 
 type Palette = 'a' | 'b' | 'hl'
 
@@ -160,7 +161,7 @@ export type MapPlaceholderProps =
     }
   | { scene: 'history'; overlay?: HistoryOverlay }
 
-const statusWord: Record<CarStatus, string> = { moving: 'Moving', parked: 'Parked', nosignal: 'No signal' }
+const statusWord = (s: CarStatus) => strings().common.status[s]
 
 const pinColor: Record<CarStatus, string> = {
   moving: 'var(--blue)',
@@ -194,19 +195,17 @@ function Pin({ slot, index, pin }: { slot: (typeof PIN_SLOTS)[number]; index: nu
       <text x={x} y={y + 5} textAnchor="middle" style={{ fill: 'var(--ink)' }} fontSize="13" fontWeight="700">
         {String(index + 1).padStart(2, '0')}
       </text>
-      <Callout x={cx} y={cy} w={184} title={`${pin.name} · ${statusWord[pin.status]}`} sub={pin.detail} />
+      <Callout x={cx} y={cy} w={184} title={`${pin.name} · ${statusWord(pin.status)}`} sub={pin.detail} />
     </g>
   )
 }
 
 function ariaLabelFor(props: MapPlaceholderProps): string {
   if (props.scene === 'live') {
-    const who = props.pins.map((p) => `${p.name} ${statusWord[p.status].toLowerCase()}`).join(', ')
-    return `Illustrative map${who ? `: ${who}` : ''}`
+    const who = props.pins.map((p) => `${p.name} ${statusWord(p.status).toLowerCase()}`).join(', ')
+    return strings().map.illustrative(who)
   }
-  return props.overlay
-    ? 'Illustrative map of the selected trip with the playback position'
-    : 'Illustrative map, no trip selected'
+  return props.overlay ? strings().map.illustrativeTrip : strings().map.illustrativeNoTrip
 }
 
 export function MapPlaceholder(props: MapPlaceholderProps) {
@@ -237,7 +236,7 @@ export function MapPlaceholder(props: MapPlaceholderProps) {
       />
       {props.scene === 'live' && props.siteName && (
         <text x="800" y="712" style={{ fill: 'var(--orange)' }} fontSize="13" fontWeight="700" letterSpacing="2">
-          {props.siteName.toUpperCase()} ZONE
+          {strings().map.zoneLabel(props.siteName)}
         </text>
       )}
       <g style={{ stroke: 'var(--map-road)' }} strokeWidth="18" strokeLinecap="round">

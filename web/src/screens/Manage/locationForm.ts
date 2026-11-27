@@ -1,14 +1,15 @@
 // The add/edit location form: what has been typed, and the circle it describes.
 import { parseCoordinates } from '../../data/coords'
 import type { Circle, Geofence } from '../../data/types'
+import { strings } from '../../i18n/lang'
 
 export type LocationKind = Geofence['kind']
 
-/** How each kind of location is named on screen, explained, and sized by default. */
-export const KINDS: Record<LocationKind, { label: string; hint: string; radiusM: number }> = {
-  place: { label: 'Start point', hint: 'Where trucks load. Trips are named from it, as in "Klinik → Area 2".', radiusM: 50 },
-  site: { label: 'End point (dump)', hint: 'Where trucks tip. Drawn as the orange zone; trips arrive "at Area 2 zone".', radiusM: 150 },
-  checkpoint: { label: 'Checkpoint', hint: 'A gate or junction on the way. Every truck that passes is logged.', radiusM: 30 },
+/** How each kind of location is sized by default. Its name and explanation are in the strings (location.kinds). */
+export const KINDS: Record<LocationKind, { radiusM: number }> = {
+  place: { radiusM: 50 },
+  site: { radiusM: 150 },
+  checkpoint: { radiusM: 30 },
 }
 export const KIND_ORDER: LocationKind[] = ['place', 'site', 'checkpoint']
 
@@ -43,10 +44,11 @@ export function formCircle(form: LocationForm): Circle | null {
 }
 
 export function problemOf(form: LocationForm): string | null {
-  if (form.name.trim() === '') return 'Give the location a name.'
-  if (!parseCoordinates(form.location)) return `Tap the map, or paste the location like 3°10'21.04"S 115°16'54.51"E.`
+  const s = strings().location
+  if (form.name.trim() === '') return s.nameMissing
+  if (!parseCoordinates(form.location)) return s.locationMissing
   const r = Number(form.radius)
-  if (!Number.isFinite(r) || r < MIN_RADIUS_M || r > MAX_RADIUS_M) return `Size must be ${MIN_RADIUS_M} to ${MAX_RADIUS_M} m.`
+  if (!Number.isFinite(r) || r < MIN_RADIUS_M || r > MAX_RADIUS_M) return s.sizeRange(MIN_RADIUS_M, MAX_RADIUS_M)
   return null
 }
 

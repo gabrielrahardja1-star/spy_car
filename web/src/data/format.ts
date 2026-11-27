@@ -1,5 +1,6 @@
 // OWNED BY: derive agent. Pure formatting helpers. All clock output is in `config.timezone` unless a tz is passed.
 import { config } from '../config'
+import { strings } from '../i18n/lang'
 
 const MIN = 60_000
 const HOUR = 3_600_000
@@ -7,13 +8,14 @@ const DAY = 86_400_000
 
 /** 4_320_000 -> "1 h 12 min"; 3_480_000 -> "58 min"; 20_000 -> "20 s"; 0 -> "0 min". Minutes are floored. */
 export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return '0 min'
-  if (ms < MIN) return `${Math.floor(ms / 1000)} s`
+  const u = strings().units
+  if (!Number.isFinite(ms) || ms <= 0) return u.min(0)
+  if (ms < MIN) return u.sec(Math.floor(ms / 1000))
   const totalMin = Math.floor(ms / MIN)
   const h = Math.floor(totalMin / 60)
   const m = totalMin % 60
-  if (h === 0) return `${m} min`
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
+  if (h === 0) return u.min(m)
+  return m === 0 ? u.hours(h) : u.hoursMin(h, m)
 }
 
 /** 2:10 style "h:mm" used in the per-car breakdown lines, e.g. 7_800_000 -> "2:10". Minutes are floored. */
@@ -28,7 +30,7 @@ export function formatHm(ms: number): string {
 export function formatKmValue(m: number): string {
   const km = Number.isFinite(m) && m > 0 ? m / 1000 : 0
   if (km === 0) return '0'
-  if (km < 9.95) return km.toFixed(1)
+  if (km < 9.95) return km.toFixed(1).replace('.', strings().units.decimal)
   return String(Math.round(km))
 }
 
@@ -46,22 +48,24 @@ export function formatClock(t: number, tz: string = config.timezone): string {
 /** Age as "4 s ago" (<60 s), "1 min ago" (<60 min), "2 h ago", "3 d ago". Negative ages count as 0. */
 export function formatAge(ms: number): string {
   const a = Number.isFinite(ms) && ms > 0 ? ms : 0
-  if (a < MIN) return `${Math.floor(a / 1000)} s ago`
-  if (a < HOUR) return `${Math.floor(a / MIN)} min ago`
-  if (a < DAY) return `${Math.floor(a / HOUR)} h ago`
-  return `${Math.floor(a / DAY)} d ago`
+  const u = strings().units
+  if (a < MIN) return u.ageSec(Math.floor(a / 1000))
+  if (a < HOUR) return u.ageMin(Math.floor(a / MIN))
+  if (a < DAY) return u.ageHours(Math.floor(a / HOUR))
+  return u.ageDays(Math.floor(a / DAY))
 }
 
 /** "Thu 8 Oct 2026". */
 export function formatDayLabel(t: number, tz: string = config.timezone): string {
   const p = localParts(t, tz)
-  return `${p.weekday} ${p.day} ${p.monthShort} ${p.year}`
+  const u = strings().units
+  return `${u.weekdays[p.weekdayIndex]} ${p.day} ${u.months[p.month - 1]} ${p.year}`
 }
 
 /** "Fri 2" (weekday + day of month). */
 export function formatShortDay(t: number, tz: string = config.timezone): string {
   const p = localParts(t, tz)
-  return `${p.weekday} ${p.day}`
+  return `${strings().units.weekdays[p.weekdayIndex]} ${p.day}`
 }
 
 /** Start (inclusive) and end (exclusive) of the local calendar day containing `t`. DST-safe via Intl. */
@@ -111,7 +115,8 @@ function formatterFor(tz: string): Intl.DateTimeFormat {
   return f
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Intl's en-US short weekday names, Sunday first; the index picks the name in the UI language. */
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 interface LocalParts {
   year: number
@@ -120,8 +125,7 @@ interface LocalParts {
   hour: number
   minute: number
   second: number
-  weekday: string // "Thu"
-  monthShort: string // "Oct"
+  weekdayIndex: number // 0 = Sunday
 }
 
 function localParts(t: number, tz: string): LocalParts {
@@ -135,8 +139,7 @@ function localParts(t: number, tz: string): LocalParts {
     hour: Number(out.hour) % 24,
     minute: Number(out.minute),
     second: Number(out.second),
-    weekday: out.weekday,
-    monthShort: MONTHS[month - 1],
+    weekdayIndex: EN_WEEKDAYS.indexOf(out.weekday),
   }
 }
 

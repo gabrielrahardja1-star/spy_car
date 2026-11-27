@@ -4,6 +4,7 @@ import { formatDms } from '../../data/coords'
 import { EditRefused, type LocationEditor } from '../../data/source'
 import { TraccarHttpError } from '../../data/traccar/http'
 import type { Geofence } from '../../data/types'
+import { strings, useStrings } from '../../i18n/lang'
 import styles from './adminPanel.module.css'
 import {
   formCircle,
@@ -19,11 +20,10 @@ import {
 } from './locationForm'
 
 function failureText(e: unknown, action: 'save' | 'delete'): string {
+  const s = strings().location
   if (e instanceof EditRefused) return e.message
-  if (e instanceof TraccarHttpError && (e.status === 401 || e.status === 403)) {
-    return `Couldn't ${action}: the server refused. Sign in with an admin account that is not read-only.`
-  }
-  return `Couldn't ${action} the location. Check the connection and try again.`
+  if (e instanceof TraccarHttpError && (e.status === 401 || e.status === 403)) return s.failRefused(action)
+  return s.failConnection(action)
 }
 
 interface Props {
@@ -36,6 +36,8 @@ interface Props {
 
 export function LocationPanel({ locations, editor, form, onFormChange }: Props) {
   const [busy, setBusy] = useState(false)
+  const t = useStrings()
+  const s = t.location
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const [showProblem, setShowProblem] = useState(false)
@@ -100,31 +102,31 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
       {editor && !form && (
         <div className={styles.headerActions}>
           <button type="button" className={styles.primary} onClick={() => open(newForm())}>
-            Add location
+            {s.add}
           </button>
         </div>
       )}
 
       {form && (
         <Card className={styles.form}>
-          <h2 className={styles.formTitle}>{form.id ? 'Edit location' : 'New location'}</h2>
+          <h2 className={styles.formTitle}>{form.id ? s.editTitle : s.newTitle}</h2>
           <div className={styles.field}>
-            <label htmlFor="loc-name">Name</label>
+            <label htmlFor="loc-name">{s.name}</label>
             <input id="loc-name" value={form.name} placeholder="Klinik" onChange={(e) => onFormChange({ ...form, name: e.target.value })} />
           </div>
           <div className={styles.field}>
-            <label htmlFor="loc-kind">Type</label>
+            <label htmlFor="loc-kind">{s.type}</label>
             <select id="loc-kind" aria-describedby="loc-kind-hint" value={form.kind} onChange={(e) => setKind(e.target.value as LocationKind)}>
               {KIND_ORDER.map((k) => (
                 <option key={k} value={k}>
-                  {KINDS[k].label}
+                  {s.kinds[k].label}
                 </option>
               ))}
             </select>
-            <small id="loc-kind-hint">{KINDS[form.kind].hint}</small>
+            <small id="loc-kind-hint">{s.kinds[form.kind].hint}</small>
           </div>
           <div className={styles.field}>
-            <label htmlFor="loc-location">Location</label>
+            <label htmlFor="loc-location">{s.location}</label>
             <textarea
               id="loc-location"
               aria-describedby="loc-location-hint"
@@ -133,10 +135,10 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
               placeholder={`3°10'43.95"S 115°16'19.77"E`}
               onChange={(e) => onFormChange({ ...form, location: e.target.value })}
             />
-            <small id="loc-location-hint">Tap the map to place it, or paste coordinates (degrees or decimals, any order).</small>
+            <small id="loc-location-hint">{s.locationHint}</small>
           </div>
           <div className={styles.field}>
-            <label htmlFor="loc-radius">Size (radius, m)</label>
+            <label htmlFor="loc-radius">{s.size}</label>
             <input
               id="loc-radius"
               aria-describedby="loc-radius-hint"
@@ -147,7 +149,7 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
               value={form.radius}
               onChange={(e) => onFormChange({ ...form, radius: e.target.value, radiusTouched: true })}
             />
-            <small id="loc-radius-hint">A truck anywhere inside the circle counts as there.</small>
+            <small id="loc-radius-hint">{s.sizeHint}</small>
           </div>
           {showProblem && problem && (
             <p role="alert" className={styles.error}>
@@ -156,8 +158,7 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
           )}
           {overlap.length > 0 && (
             <p role="alert" className={styles.error}>
-              This circle overlaps {overlap.join(', ')}. A truck inside both would count as at either. Make it smaller, or
-              press Save again to keep it.
+              {s.overlap(overlap.join(', '))}
             </p>
           )}
           {error && (
@@ -167,10 +168,10 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
           )}
           <div className={styles.actions}>
             <button type="button" className={styles.primary} disabled={busy} onClick={save}>
-              {busy ? 'Saving...' : 'Save location'}
+              {busy ? t.common.saving : s.save}
             </button>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => open(null)}>
-              Cancel
+              {t.common.cancel}
             </button>
           </div>
         </Card>
@@ -183,12 +184,15 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
       )}
 
       {locations.length === 0 && (
-        <p className={styles.empty}>No locations yet.{editor ? ' Add the start points, the end point and any checkpoints.' : ''}</p>
+        <p className={styles.empty}>
+          {s.empty}
+          {editor ? s.emptyHint : ''}
+        </p>
       )}
       {KIND_ORDER.map((kind) => {
         const group = locations.filter((g) => g.kind === kind)
         if (group.length === 0) return null
-        const label = kind === 'site' ? 'End point' : `${KINDS[kind].label}s`
+        const label = s.kinds[kind].group
         return (
           <section key={kind} className={styles.group}>
             <h3 className={styles.groupTitle}>{label}</h3>
@@ -198,7 +202,7 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
                   <div className={styles.rowText}>
                     <span className={styles.name}>{g.name}</span>
                     <span className={styles.where}>
-                      {g.circle ? `${formatDms(g.circle)} · ${Math.round(g.circle.radiusM)} m` : 'Shape drawn in Traccar'}
+                      {g.circle ? `${formatDms(g.circle)} · ${Math.round(g.circle.radiusM)} m` : s.drawnInTraccar}
                     </span>
                   </div>
                   {editor && confirming !== g.id && (
@@ -207,7 +211,7 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
                         type="button"
                         className={styles.link}
                         disabled={busy || !g.circle}
-                        title={g.circle ? undefined : 'Drawn as a shape in Traccar; change it there'}
+                        title={g.circle ? undefined : s.drawnTitle}
                         onClick={() =>
                           g.circle &&
                           open({
@@ -220,25 +224,24 @@ export function LocationPanel({ locations, editor, form, onFormChange }: Props) 
                           })
                         }
                       >
-                        Edit
+                        {t.common.edit}
                       </button>
                       <button type="button" className={styles.link} disabled={busy} onClick={() => setConfirming(g.id)}>
-                        Delete
+                        {t.common.delete}
                       </button>
                     </div>
                   )}
                   {confirming === g.id && (
                     <div className={styles.confirm}>
                       <span>
-                        Delete {g.name} for everyone?{' '}
-                        {kind === 'checkpoint' ? 'Past passes stop showing too.' : 'Trips from or to it lose its name.'}
+                        {s.confirmDelete(g.name)} {kind === 'checkpoint' ? s.checkpointNote : s.tripNote}
                       </span>
                       <div className={styles.rowActions}>
                         <button type="button" className={styles.danger} disabled={busy} onClick={() => remove(g.id)}>
-                          {busy ? 'Deleting...' : 'Delete'}
+                          {busy ? t.common.deleting : t.common.delete}
                         </button>
                         <button type="button" className={styles.link} disabled={busy} onClick={() => setConfirming(null)}>
-                          Keep
+                          {t.common.keep}
                         </button>
                       </div>
                     </div>

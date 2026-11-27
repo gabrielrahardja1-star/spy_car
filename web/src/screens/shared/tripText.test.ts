@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { trip } from '../../test/fakeSource'
-import { AWAY_FROM_SITE, placeName, stopsCount, stopsSummary, tripAddressLine, tripRoute, tripTitle } from './tripText'
+import { awayFromSite, placeName, stopsCount, stopsSummary, tripAddressLine, tripRoute, tripTitle } from './tripText'
 
 const T = 1_000_000
 
 describe('place wording (only the Site zone is drawn; everything else is "away")', () => {
   it('names a missing place "Away from site"', () => {
-    expect(AWAY_FROM_SITE).toBe('Away from site')
+    expect(awayFromSite()).toBe('Away from site')
     expect(placeName(null)).toBe('Away from site')
     expect(placeName('Site')).toBe('Site')
   })

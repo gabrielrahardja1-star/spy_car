@@ -18,6 +18,7 @@ import {
 } from '../../data/format'
 import { useCars, useLiveCars, useNow, useSignalGaps, useTrips, type Async } from '../../data/hooks'
 import type { Car, LiveCar, SignalGap, Summary, Trip } from '../../data/types'
+import { strings, useStrings } from '../../i18n/lang'
 import { stopsCount, totalStopMs, tripTimeRange, tripTitle } from '../shared/tripText'
 import { chartAxis } from './chartAxis'
 import styles from './Dashboard.module.css'
@@ -25,7 +26,6 @@ import styles from './Dashboard.module.css'
 type Range = 'today' | '7d' | '30d'
 
 const RANGE_DAYS: Record<Range, number> = { today: 1, '7d': 7, '30d': 30 }
-const RANGE_SUFFIX: Record<Range, string> = { today: ' today', '7d': ', 7 days', '30d': ', 30 days' }
 const SERIES_COLORS = ['var(--blue)', 'var(--blue-light)']
 const CHART_DAYS = 7
 const PLOT_PX = 180 // height of .plot in the CSS module
@@ -70,11 +70,12 @@ function totalsOf(cars: Car[], trips: Trip[]): Totals {
 }
 
 function longestGapText(cars: Car[], gaps: SignalGap[], range: Range): string {
-  if (gaps.length === 0) return 'None'
+  const s = strings().dashboard
+  if (gaps.length === 0) return s.none
   const g = gaps.reduce((a, b) => (b.durationMs > a.durationMs ? b : a))
-  const name = cars.find((c) => c.id === g.carId)?.name ?? 'A car'
+  const name = cars.find((c) => c.id === g.carId)?.name ?? s.aCar
   const when = range === 'today' ? formatClock(g.startTime) : `${formatShortDay(g.startTime)} ${formatClock(g.startTime)}`
-  return `${name} · ${formatDuration(g.durationMs)} at ${when}`
+  return s.gapAt(name, formatDuration(g.durationMs), when)
 }
 
 /** One stat card. It shows its own loading or error note, so a failure in one load leaves the other cards alone. */
@@ -90,20 +91,21 @@ function Stat<T>(props: { label: string; hero?: boolean; state: Async<T>; show: 
           <div className={styles.statDetail}>{text.detail}</div>
         </>
       ) : (
-        <AsyncNotice state={state as Async<never>} loading="Loading..." />
+        <AsyncNotice state={state as Async<never>} />
       )}
     </Card>
   )
 }
 
 function StatCards({ range, cars, trips, gaps }: { range: Range; cars: Async<Car[]>; trips: Async<Trip[]>; gaps: Async<SignalGap[]> }) {
-  const suffix = RANGE_SUFFIX[range]
+  const s = useStrings().dashboard
+  const suffix = s.suffix[range]
   const tripState = join(cars, trips)
   const perCar = (t: Totals, carList: Car[], f: (s: Summary) => string) => carList.map((c, i) => `${c.name} ${f(t.perCar[i])}`).join(' · ')
   return (
     <>
       <Stat
-        label={`Distance${suffix}`}
+        label={s.distance(suffix)}
         hero
         state={tripState}
         show={([c, tr]) => {
@@ -112,7 +114,7 @@ function StatCards({ range, cars, trips, gaps }: { range: Range; cars: Async<Car
         }}
       />
       <Stat
-        label={`Driving time${suffix}`}
+        label={s.drivingTime(suffix)}
         state={tripState}
         show={([c, tr]) => {
           const t = totalsOf(c, tr)
@@ -120,15 +122,15 @@ function StatCards({ range, cars, trips, gaps }: { range: Range; cars: Async<Car
         }}
       />
       <Stat
-        label={`Trips${suffix}`}
+        label={s.trips(suffix)}
         state={tripState}
         show={([c, tr]) => {
           const t = totalsOf(c, tr)
-          return { value: String(t.tripCount), detail: t.inProgress > 0 ? `${t.inProgress} in progress` : 'None in progress' }
+          return { value: String(t.tripCount), detail: t.inProgress > 0 ? s.inProgressN(t.inProgress) : s.noneInProgress }
         }}
       />
       <Stat
-        label={`Signal gaps${suffix}`}
+        label={s.signalGaps(suffix)}
         state={join(cars, gaps)}
         show={([c, g]) => ({ value: String(g.length), detail: longestGapText(c, g, range) })}
       />
@@ -144,10 +146,11 @@ function Bar({ meters, pxPerKm, color, title }: { meters: number; pxPerKm: numbe
 
 function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips: Async<Trip[]>; todayStart: number }) {
   const state = join(cars, trips)
+  const s = useStrings().dashboard
   return (
-    <Card as="section" ariaLabel="Distance per day" className={styles.chartCard}>
+    <Card as="section" ariaLabel={s.distancePerDay} className={styles.chartCard}>
       <div className={styles.cardHead}>
-        <h2 className={styles.cardTitle}>Distance per day, km</h2>
+        <h2 className={styles.cardTitle}>{s.distancePerDayKm}</h2>
         {cars.status === 'ready' && (
           <div className={styles.legend}>
             {cars.data.map((c, i) => (
@@ -162,7 +165,7 @@ function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips:
       {state.status === 'ready' ? (
         <ChartPlot cars={state.data[0]} trips={state.data[1]} todayStart={todayStart} />
       ) : (
-        <AsyncNotice state={state as Async<never>} loading="Loading chart..." />
+        <AsyncNotice state={state as Async<never>} loading={s.loadingChart} />
       )}
     </Card>
   )
@@ -173,7 +176,8 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
   const series = cars.map((c) => distancePerDay(byCar(trips, c.id), dayStarts))
   const axis = chartAxis(Math.max(0, ...series.flat()) / 1000)
   const pxPerKm = PLOT_PX / axis.max
-  const dayName = (d: number) => (d === todayStart ? `${formatDayLabel(d)} (today, so far)` : formatDayLabel(d))
+  const s = useStrings().dashboard
+  const dayName = (d: number) => (d === todayStart ? s.todaySoFarDay(formatDayLabel(d)) : formatDayLabel(d))
 
   return (
     <>
@@ -188,7 +192,7 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
           <div className={styles.plot}>
             <div className={styles.bars}>
               {dayStarts.map((d, di) => {
-                const suffix = d === todayStart ? ' so far' : ''
+                const suffix = d === todayStart ? s.soFar : ''
                 return (
                   <div key={d} className={styles.barGroup}>
                     {cars.map((c, ci) => (
@@ -208,7 +212,7 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
           <div className={styles.xAxis}>
             {dayStarts.map((d) => (
               <span key={d} className={d === todayStart ? styles.xToday : undefined}>
-                {d === todayStart ? 'Today' : formatShortDay(d)}
+                {d === todayStart ? s.todayAxis : formatShortDay(d)}
               </span>
             ))}
           </div>
@@ -216,10 +220,10 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
       </div>
       <div className={styles.srOnly}>
         <table>
-          <caption>Distance driven per day over the last {CHART_DAYS} days</caption>
+          <caption>{s.caption(CHART_DAYS)}</caption>
           <thead>
             <tr>
-              <th scope="col">Day</th>
+              <th scope="col">{s.day}</th>
               {cars.map((c) => (
                 <th key={c.id} scope="col">
                   {c.name}
@@ -245,11 +249,13 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
 
 function liveStatusText(live: LiveCar | undefined): { text: string; color: string } | null {
   if (!live) return null
-  if (live.status === 'moving') return { text: 'Moving now', color: 'var(--blue)' }
+  const s = strings()
+  if (live.status === 'moving') return { text: s.dashboard.movingNow, color: 'var(--blue)' }
   if (live.status === 'parked') {
-    return { text: live.parkedForMs === null ? 'Parked' : `Parked ${formatDuration(live.parkedForMs)}`, color: 'var(--orange)' }
+    const text = live.parkedForMs === null ? s.common.status.parked : s.dashboard.parkedFor(formatDuration(live.parkedForMs))
+    return { text, color: 'var(--orange)' }
   }
-  return { text: 'No signal', color: 'var(--muted)' }
+  return { text: s.common.status.nosignal, color: 'var(--muted)' }
 }
 
 function HourStrips(props: {
@@ -263,30 +269,31 @@ function HourStrips(props: {
 }) {
   const { cars, trips, gaps, live, todayStart, todayEnd, now } = props
   const state = join(join(cars, trips), gaps)
+  const s = useStrings()
   const axis: string[] = []
   for (let h = config.workdayStartHour; h <= config.workdayEndHour; h += AXIS_STEP_H) axis.push(hourLabel(h))
 
   return (
-    <Card as="section" ariaLabel="Today's timeline" className={styles.chartCard}>
+    <Card as="section" ariaLabel={s.dashboard.timeline} className={styles.chartCard}>
       <div className={styles.cardHead}>
-        <h2 className={styles.cardTitle}>Today, hour by hour</h2>
+        <h2 className={styles.cardTitle}>{s.dashboard.hourByHour}</h2>
         <div className={styles.legend}>
           <div className={styles.legendItem}>
             <span className={styles.swatch} style={{ background: 'var(--blue)' }} aria-hidden="true" />
-            Moving
+            {s.common.status.moving}
           </div>
           <div className={styles.legendItem}>
             <span className={styles.swatch} style={{ background: 'var(--orange-light)' }} aria-hidden="true" />
-            Parked
+            {s.common.status.parked}
           </div>
           <div className={styles.legendItem}>
             <span className={`${styles.swatch} ${styles.swatchDashed}`} aria-hidden="true" />
-            No signal
+            {s.common.status.nosignal}
           </div>
         </div>
       </div>
 
-      {state.status !== 'ready' && <AsyncNotice state={state as Async<never>} loading="Loading timeline..." />}
+      {state.status !== 'ready' && <AsyncNotice state={state as Async<never>} loading={s.dashboard.loadingTimeline} />}
       {state.status === 'ready' &&
         state.data[0][0].map((c) => {
           const liveCar = live.status === 'ready' ? live.data.find((l) => l.car.id === c.id) : undefined
@@ -305,7 +312,7 @@ function HourStrips(props: {
                 <span className={styles.stripName}>{c.name}</span>
                 {status && <span style={{ color: status.color, fontWeight: 700 }}>{status.text}</span>}
               </div>
-              <div className={styles.strip} role="img" aria-label={`${c.name} today: ${describeStrip(segments, now)}`}>
+              <div className={styles.strip} role="img" aria-label={s.dashboard.stripLabel(c.name, describeStrip(segments, now))}>
                 {segments.map((seg, i) => (
                   <div key={i} title={seg.title} className={segClass[seg.kind]} style={{ width: `${seg.widthPct}%` }} />
                 ))}
@@ -325,43 +332,51 @@ function HourStrips(props: {
 
 function notesOf(t: Trip, gaps: SignalGap[], now: number): string[] {
   const notes: string[] = []
-  if (t.endTime === null) notes.push('In progress')
+  const s = strings().dashboard
+  if (t.endTime === null) notes.push(s.noteInProgress)
   const end = t.endTime ?? now
   const inside = gaps.filter((g) => g.carId === t.carId && g.startTime < end && g.endTime > t.startTime)
-  if (inside.length > 0) notes.push(`No signal for ${formatDuration(inside.reduce((s, g) => s + g.durationMs, 0))}`)
-  if (t.stops.length > 0) notes.push(`Stopped ${formatDuration(totalStopMs(t))} in total`)
+  if (inside.length > 0) notes.push(s.noteNoSignal(formatDuration(inside.reduce((sum, g) => sum + g.durationMs, 0))))
+  if (t.stops.length > 0) notes.push(s.noteStopped(formatDuration(totalStopMs(t))))
   return notes
 }
 
 function TripsTable(props: { range: Range; cars: Async<Car[]>; trips: Async<Trip[]>; gaps: Async<SignalGap[]>; now: number }) {
   const { range, cars, trips, gaps, now } = props
   const titleId = useId()
+  const s = useStrings().dashboard
   const state = join(join(cars, trips), gaps)
   const ready = state.status === 'ready' ? state.data : null
   const all = ready ? [...ready[0][1]].sort((a, b) => b.startTime - a.startTime) : []
   const rows = all.slice(0, TABLE_ROWS)
 
   return (
-    <Card as="section" ariaLabel="Recent trips" className={styles.tableCard}>
+    <Card as="section" ariaLabel={s.recentTrips} className={styles.tableCard}>
       <h2 id={titleId} className={styles.cardTitle}>
-        Recent trips
+        {s.recentTrips}
       </h2>
-      {state.status !== 'ready' && <AsyncNotice state={state as Async<never>} loading="Loading trips..." />}
-      {ready && rows.length === 0 && <EmptyNotice>No trips in this range</EmptyNotice>}
+      {state.status !== 'ready' && <AsyncNotice state={state as Async<never>} loading={s.loadingTrips} />}
+      {ready && rows.length === 0 && <EmptyNotice>{s.noTripsRange}</EmptyNotice>}
       {ready && rows.length > 0 && (
         <>
           {/* Focusable so the sideways scroll works from the keyboard. */}
-          <div className={styles.scroll} role="region" aria-label="Trips table" tabIndex={0}>
+          <div className={styles.scroll} role="region" aria-label={s.tripsTable} tabIndex={0}>
             <table className={styles.table} aria-labelledby={titleId}>
               <thead>
                 <tr>
-                  <th scope="col">Truck</th>
-                  <th scope="col">Route</th>
-                  <th scope="col">Time</th>
-                  <th scope="col" className={styles.num}>Distance</th>
-                  <th scope="col" className={styles.num}>Driving</th>
-                  <th scope="col" className={styles.num}>Stops</th>
-                  <th scope="col">Notes</th>
+                  <th scope="col">{s.cols.truck}</th>
+                  <th scope="col">{s.cols.route}</th>
+                  <th scope="col">{s.cols.time}</th>
+                  <th scope="col" className={styles.num}>
+                    {s.cols.distance}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {s.cols.driving}
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    {s.cols.stops}
+                  </th>
+                  <th scope="col">{s.cols.notes}</th>
                 </tr>
               </thead>
               <tbody>
@@ -380,9 +395,7 @@ function TripsTable(props: { range: Range; cars: Async<Car[]>; trips: Async<Trip
             </table>
           </div>
           {all.length > rows.length && (
-            <div className={styles.tableNote}>
-              Showing the latest {rows.length} of {all.length} trips
-            </div>
+            <div className={styles.tableNote}>{s.showingLatest(rows.length, all.length)}</div>
           )}
         </>
       )}
@@ -392,6 +405,7 @@ function TripsTable(props: { range: Range; cars: Async<Car[]>; trips: Async<Trip
 
 export function Dashboard() {
   const [range, setRange] = useState<Range>('today')
+  const s = useStrings().dashboard
   const now = useNow()
   const today = dayBounds(now)
   const rangeFrom = addDays(today.start, 1 - RANGE_DAYS[range])
@@ -408,24 +422,22 @@ export function Dashboard() {
     <main className={styles.main}>
       <div className={styles.top}>
         <div>
-          <h1>Dashboard</h1>
-          <div className={styles.date}>
-            {formatDayLabel(now)} · as of {formatClock(now)}
-          </div>
+          <h1>{s.title}</h1>
+          <div className={styles.date}>{s.asOf(formatDayLabel(now), formatClock(now))}</div>
         </div>
         <SegmentedControl
-          label="Range"
+          label={s.range}
           value={range}
           onChange={setRange}
           options={[
-            { value: 'today', label: 'Today' },
-            { value: '7d', label: '7 days' },
-            { value: '30d', label: '30 days' },
+            { value: 'today', label: s.today },
+            { value: '7d', label: s.days7 },
+            { value: '30d', label: s.days30 },
           ]}
         />
       </div>
 
-      <section aria-label="Totals" className={styles.stats}>
+      <section aria-label={s.totals} className={styles.stats}>
         <StatCards range={range} cars={cars} trips={rangeTrips} gaps={rangeGaps} />
       </section>
 

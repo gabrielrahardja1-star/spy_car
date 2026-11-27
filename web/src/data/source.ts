@@ -1,5 +1,6 @@
 import type { TruckSource } from './trackers'
 import type { Car, Geofence, LocationInput, Position, Summary, Stop, Trip } from './types'
+import { strings } from '../i18n/lang'
 
 /** State of the live link. 'reconnecting' covers the first connect and short outages, 'offline' a longer one. */
 export type ConnectionState = 'connected' | 'reconnecting' | 'offline'
@@ -43,7 +44,7 @@ export class EditRefused extends Error {
 export function truckInputProblem(input: TruckInput, others: TruckRecord[]): string | null {
   const id = input.trackerId.trim().toLowerCase()
   const clash = others.find((t) => t.trackerId.trim().toLowerCase() === id)
-  return clash ? `Tracker ID ${input.trackerId.trim()} is already used by ${clash.name}.` : null
+  return clash ? strings().refused.trackerIdUsed(input.trackerId.trim(), clash.name) : null
 }
 
 /** Adding, changing, disabling and deleting trucks. */

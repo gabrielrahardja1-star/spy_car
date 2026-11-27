@@ -161,6 +161,20 @@
   .appSub {
     display: none;
   }
+
+  /* Live chip, language switch and log out need the line; the logo carries the name as its tooltip. */
+  .brandText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .railFoot {
+    padding-left: 0;
+  }
 }
 
 @media (min-width: 900px) {
@@ -230,6 +244,12 @@
     padding: 8px 4px;
     border-radius: var(--radius-tile);
     text-align: center;
+  }
+
+  /* Fits the longer Indonesian word ("Langsung") in the rail's width. */
+  .chipLabel {
+    gap: 4px;
+    font-size: 12px;
   }
 
   .chipAge {

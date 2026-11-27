@@ -5,6 +5,7 @@ import type { Car, Stop, Summary, Trip } from '../types'
 import { startFeed } from './live'
 import { locationGeofence } from './places'
 import { createWorld } from './world'
+import { strings } from '../../i18n/lang'
 
 export interface MockOptions {
   /** Injectable clock so tests are deterministic. Defaults to Date.now. */
@@ -40,7 +41,7 @@ export function createMockDataSource(opts: MockOptions = {}): DataSource {
   const isActive = (carId: string) => fleet.some((t) => t.id === carId && t.enabled)
   const truckAt = (id: string) => {
     const truck = fleet.find((t) => t.id === id)
-    if (!truck) throw new EditRefused('That truck no longer exists. Reload the page.')
+    if (!truck) throw new EditRefused(strings().refused.truckGone)
     return truck
   }
 
@@ -95,7 +96,7 @@ export function createMockDataSource(opts: MockOptions = {}): DataSource {
       async save(input, id) {
         const fence = locationGeofence(id ?? `g-new-${nextLocation++}`, { ...input, name: input.name.trim() })
         const i = world.geofences.findIndex((g) => g.id === id)
-        if (id !== undefined && i < 0) throw new EditRefused('That location no longer exists. Reload the page.')
+        if (id !== undefined && i < 0) throw new EditRefused(strings().refused.locationGone)
         if (i >= 0) world.geofences[i] = fence
         else world.geofences.push(fence)
         geofencesChanged()

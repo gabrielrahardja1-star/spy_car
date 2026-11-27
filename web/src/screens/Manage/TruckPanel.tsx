@@ -6,6 +6,7 @@ import { useTruckRecords } from '../../data/hooks'
 import { EditRefused, type TruckEditor, type TruckInput, type TruckRecord } from '../../data/source'
 import { TraccarHttpError } from '../../data/traccar/http'
 import { isValidImei, simulatorId, TRACKER_MODELS, trackerModel, type TruckSource } from '../../data/trackers'
+import { strings, useStrings } from '../../i18n/lang'
 import styles from './adminPanel.module.css'
 import { TruckSetup } from './TruckSetup'
 
@@ -24,39 +25,53 @@ const kindOf = (source: TruckSource): Kind => (source === 'tracker' ? 'real' : '
 /** The tracker ID the form will save: a simulator truck gets one made from its name unless it was typed. */
 const trackerIdOf = (form: Form) => (form.source === 'simulator' && !form.idTouched ? simulatorId(form.name) : form.trackerId)
 
+type Action = keyof ReturnType<typeof strings>['truck']['actions']
+
 function problemOf(form: Form): string | null {
-  if (form.name.trim() === '') return 'Give the truck a name, for example DT-03.'
+  const s = strings().truck
+  if (form.name.trim() === '') return s.nameMissing
   const id = trackerIdOf(form).trim()
   if (form.source === 'tracker') {
-    if (!form.model) return 'Choose the tracker model.'
-    if (!isValidImei(id)) return 'Enter the 15-digit IMEI from the tracker label. That one does not check out; look for a typo.'
+    if (!form.model) return s.chooseModel
+    if (!isValidImei(id)) return s.badImei
   } else if (id === '') {
-    return form.source === 'phone' ? 'Enter the device identifier shown in the Traccar Client app.' : 'Enter a tracker ID.'
+    return form.source === 'phone' ? s.phoneIdMissing : s.idMissing
   }
   return null
 }
 
-function failureText(e: unknown, action: string): string {
+function failureText(e: unknown, action: Action): string {
+  const s = strings().truck
+  const what = s.actions[action]
   if (e instanceof EditRefused) return e.message
-  if (e instanceof TraccarHttpError && (e.status === 401 || e.status === 403)) {
-    return `Couldn't ${action}: the server refused. Sign in with an admin account that is not read-only.`
-  }
-  if (e instanceof TraccarHttpError && e.status === 400) return `Couldn't ${action}: Traccar did not accept it. Is the tracker ID already used?`
-  return `Couldn't ${action}. Check the connection and try again.`
+  if (e instanceof TraccarHttpError && (e.status === 401 || e.status === 403)) return s.failRefused(what)
+  if (e instanceof TraccarHttpError && e.status === 400) return s.failRejected(what)
+  return s.failConnection(what)
+}
+
+/** A tracker model's name in the UI language (most are product names and stay as they are). */
+function modelLabel(key: string, fallback: string): string {
+  return strings().truck.modelLabels[key] ?? fallback
 }
 
 function details(t: TruckRecord): string {
+  const s = strings().truck
+  const model = trackerModel(t.model)
   const how =
     t.source === 'simulator'
-      ? `Simulator · ID ${t.trackerId}`
+      ? s.detailsSim(t.trackerId)
       : t.source === 'phone'
-        ? `Phone app · ID ${t.trackerId}`
-        : `${trackerModel(t.model)?.label.replace(/ \(.*\)$/, '') ?? 'GPS tracker'} · IMEI ${t.trackerId}${t.phone ? ` · SIM ${t.phone}` : ''}`
-  return [how, t.driver && `Driver ${t.driver}`].filter(Boolean).join(' · ')
+        ? s.detailsPhone(t.trackerId)
+        : [model ? modelLabel(model.key, model.label).replace(/ \(.*\)$/, '') : s.gpsTracker, s.imei(t.trackerId), t.phone && s.sim(t.phone)]
+            .filter(Boolean)
+            .join(' · ')
+  return [how, t.driver && s.driverOf(t.driver)].filter(Boolean).join(' · ')
 }
 
 export function TruckPanel({ editor }: { editor: TruckEditor }) {
   const trucks = useTruckRecords()
+  const t = useStrings()
+  const s = t.truck
   const [form, setForm] = useState<Form | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,7 +88,7 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
     setForm(next)
   }
 
-  async function run(action: string, task: () => Promise<void>, after?: () => void) {
+  async function run(action: Action, task: () => Promise<void>, after?: () => void) {
     setBusy(true)
     setError(null)
     try {
@@ -94,7 +109,7 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
     }
     const { id, idTouched: _touched, ...input } = form
     const trackerId = trackerIdOf(form).trim()
-    void run('save the truck', () => editor.save({ ...input, trackerId }, id), () => {
+    void run('save', () => editor.save({ ...input, trackerId }, id), () => {
       open(null)
       if (id === undefined) setJustAdded(trackerId)
     })
@@ -114,27 +129,27 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
       {!form && (
         <div className={styles.headerActions}>
           <button type="button" className={styles.primary} onClick={() => open(emptyForm())}>
-            Add truck
+            {s.add}
           </button>
         </div>
       )}
 
       {form && (
         <Card className={styles.form}>
-          <h2 className={styles.formTitle}>{form.id ? 'Edit truck' : 'New truck'}</h2>
+          <h2 className={styles.formTitle}>{form.id ? s.editTitle : s.newTitle}</h2>
           <div className={styles.field}>
-            <label htmlFor="truck-name">Name</label>
+            <label htmlFor="truck-name">{s.name}</label>
             <input id="truck-name" value={form.name} placeholder="DT-03" onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
 
           <div className={styles.field}>
-            <span className={styles.fieldLabel}>Type</span>
+            <span className={styles.fieldLabel}>{s.type}</span>
             <SegmentedControl<Kind>
-              label="Truck type"
+              label={s.typeLabel}
               fill
               options={[
-                { value: 'test', label: 'Test truck' },
-                { value: 'real', label: 'Real truck' },
+                { value: 'test', label: s.testTruck },
+                { value: 'real', label: s.realTruck },
               ]}
               value={kindOf(form.source)}
               onChange={(k) => setForm({ ...form, source: k === 'real' ? 'tracker' : 'simulator', trackerId: '', idTouched: false })}
@@ -143,13 +158,13 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
 
           {form.source !== 'tracker' && (
             <div className={styles.field}>
-              <span className={styles.fieldLabel}>Driven by</span>
+              <span className={styles.fieldLabel}>{s.drivenBy}</span>
               <SegmentedControl<TruckSource>
-                label="Test truck driven by"
+                label={s.drivenByLabel}
                 fill
                 options={[
-                  { value: 'simulator', label: 'Simulator' },
-                  { value: 'phone', label: 'Phone app' },
+                  { value: 'simulator', label: s.simulator },
+                  { value: 'phone', label: s.phoneApp },
                 ]}
                 value={form.source}
                 onChange={(source) => setForm({ ...form, source, trackerId: '', idTouched: false })}
@@ -159,21 +174,21 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
 
           {form.source === 'tracker' && (
             <div className={styles.field}>
-              <label htmlFor="truck-model">Tracker model</label>
+              <label htmlFor="truck-model">{s.model}</label>
               <select id="truck-model" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
-                <option value="">Choose...</option>
+                <option value="">{s.choose}</option>
                 {TRACKER_MODELS.map((m) => (
                   <option key={m.key} value={m.key}>
-                    {m.label}
+                    {modelLabel(m.key, m.label)}
                   </option>
                 ))}
               </select>
-              <small>Another make? The server has to be set up for it first; ask before buying.</small>
+              <small>{s.otherMake}</small>
             </div>
           )}
 
           <div className={styles.field}>
-            <label htmlFor="truck-tracker">{form.source === 'tracker' ? 'IMEI' : form.source === 'phone' ? 'Device identifier' : 'Tracker ID'}</label>
+            <label htmlFor="truck-tracker">{form.source === 'tracker' ? s.imeiLabel : form.source === 'phone' ? s.deviceId : s.trackerId}</label>
             <input
               id="truck-tracker"
               aria-describedby="truck-tracker-hint"
@@ -182,21 +197,21 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              placeholder={form.source === 'tracker' ? '15 digits' : form.source === 'phone' ? 'From the app' : 'sim-dt-03'}
+              placeholder={form.source === 'tracker' ? s.phImei : form.source === 'phone' ? s.phApp : 'sim-dt-03'}
               onChange={(e) => setForm({ ...form, trackerId: e.target.value, idTouched: true })}
             />
             <small id="truck-tracker-hint">
               {form.source === 'tracker'
-                ? 'Printed on the tracker label (also on its box). Traccar knows the tracker by it.'
+                ? s.hintImei
                 : form.source === 'phone'
-                  ? 'Shown on the main screen of the Traccar Client app.'
-                  : 'Made from the name; the simulator sends it with --id.'}
+                  ? s.hintPhone
+                  : s.hintSim}
             </small>
           </div>
 
           {form.source === 'tracker' && (
             <div className={styles.field}>
-              <label htmlFor="truck-phone">SIM number (optional)</label>
+              <label htmlFor="truck-phone">{s.simNumber}</label>
               <input
                 id="truck-phone"
                 type="tel"
@@ -204,12 +219,12 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
                 placeholder="+62 812 ..."
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
-              <small>The tracker's own SIM card, used to set it up by SMS.</small>
+              <small>{s.simHint}</small>
             </div>
           )}
 
           <div className={styles.field}>
-            <label htmlFor="truck-driver">Driver (optional)</label>
+            <label htmlFor="truck-driver">{s.driver}</label>
             <input id="truck-driver" value={form.driver} onChange={(e) => setForm({ ...form, driver: e.target.value })} />
           </div>
 
@@ -225,10 +240,10 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
           )}
           <div className={styles.actions}>
             <button type="button" className={styles.primary} disabled={busy} onClick={save}>
-              {busy ? 'Saving...' : 'Save truck'}
+              {busy ? t.common.saving : s.save}
             </button>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => open(null)}>
-              Cancel
+              {t.common.cancel}
             </button>
           </div>
         </Card>
@@ -240,75 +255,72 @@ export function TruckPanel({ editor }: { editor: TruckEditor }) {
         </p>
       )}
 
-      {trucks.status !== 'ready' && <AsyncNotice state={trucks} loading="Loading trucks..." />}
-      {trucks.status === 'ready' && list.length === 0 && <p className={styles.empty}>No trucks yet. Add the first one.</p>}
+      {trucks.status !== 'ready' && <AsyncNotice state={trucks} loading={t.live.loadingTrucks} />}
+      {trucks.status === 'ready' && list.length === 0 && <p className={styles.empty}>{s.empty}</p>}
       {list.length > 0 && (
-        <ul className={styles.list} aria-label="All trucks">
-          {list.map((t) => (
-            <li key={t.id} className={styles.row}>
+        <ul className={styles.list} aria-label={s.all}>
+          {list.map((truck) => (
+            <li key={truck.id} className={styles.row}>
               <div className={styles.rowText}>
                 <span className={styles.name}>
-                  {t.name}
-                  {t.source !== 'tracker' && <span className={styles.badge}>Test</span>}
-                  {!t.enabled && <span className={styles.muted}> · Disabled</span>}
+                  {truck.name}
+                  {truck.source !== 'tracker' && <span className={styles.badge}>{t.common.test}</span>}
+                  {!truck.enabled && <span className={styles.muted}>{s.disabled}</span>}
                 </span>
-                <span className={styles.where}>{details(t)}</span>
+                <span className={styles.where}>{details(truck)}</span>
               </div>
-              {confirming !== t.id && (
+              {confirming !== truck.id && (
                 <div className={styles.rowActions}>
                   <button
                     type="button"
                     className={styles.link}
-                    aria-expanded={setupOf === t.id}
-                    onClick={() => setSetupOf(setupOf === t.id ? null : t.id)}
+                    aria-expanded={setupOf === truck.id}
+                    onClick={() => setSetupOf(setupOf === truck.id ? null : truck.id)}
                   >
-                    Setup
+                    {s.setup}
                   </button>
                   <button
                     type="button"
                     className={styles.link}
                     disabled={busy}
                     onClick={() =>
-                      open({ id: t.id, name: t.name, source: t.source, trackerId: t.trackerId, model: t.model, phone: t.phone, driver: t.driver, idTouched: true })
+                      open({ id: truck.id, name: truck.name, source: truck.source, trackerId: truck.trackerId, model: truck.model, phone: truck.phone, driver: truck.driver, idTouched: true })
                     }
                   >
-                    Edit
+                    {t.common.edit}
                   </button>
                   <button
                     type="button"
                     className={styles.link}
                     disabled={busy}
-                    onClick={() => void run(t.enabled ? 'disable the truck' : 'enable the truck', () => editor.setEnabled(t.id, !t.enabled))}
+                    onClick={() => void run(truck.enabled ? 'disable' : 'enable', () => editor.setEnabled(truck.id, !truck.enabled))}
                   >
-                    {t.enabled ? 'Disable' : 'Enable'}
+                    {truck.enabled ? s.disable : s.enable}
                   </button>
-                  <button type="button" className={styles.link} disabled={busy} onClick={() => setConfirming(t.id)}>
-                    Delete
+                  <button type="button" className={styles.link} disabled={busy} onClick={() => setConfirming(truck.id)}>
+                    {t.common.delete}
                   </button>
                 </div>
               )}
-              {confirming === t.id && (
+              {confirming === truck.id && (
                 <div className={styles.confirm}>
-                  <span>
-                    Delete {t.name} and every position it has sent? This cannot be undone. To keep its history, disable it
-                    instead.
-                  </span>
+                  <span>{s.confirmDelete(truck.name)}</span>
                   <div className={styles.rowActions}>
                     <button
                       type="button"
                       className={styles.danger}
                       disabled={busy}
-                      onClick={() => void run('delete the truck', () => editor.remove(t.id), () => setConfirming(null))}
+                      onClick={() => void run('delete', () => editor.remove(truck.id), () => setConfirming(null))}
                     >
-                      {busy ? 'Deleting...' : 'Delete for good'}
+                      {busy ? t.common.deleting : s.deleteForGood}
                     </button>
                     <button type="button" className={styles.link} disabled={busy} onClick={() => setConfirming(null)}>
-                      Keep
+                      {t.common.keep}
                     </button>
                   </div>
                 </div>
               )}
-              {setupOf === t.id && confirming !== t.id && <TruckSetup truck={t} />}
+              {setupOf === truck.id && confirming !== truck.id && <TruckSetup truck={truck} />}
             </li>
           ))}
         </ul>

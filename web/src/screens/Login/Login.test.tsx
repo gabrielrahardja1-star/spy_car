@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { LoginResult } from '../../data/traccar'
-import { Login } from './Login'
+import { Login, type LoginNotice } from './Login'
 
-function setup(result: LoginResult | Promise<LoginResult> = { ok: true }, notice?: string | null) {
+function setup(result: LoginResult | Promise<LoginResult> = { ok: true }, notice?: LoginNotice | null) {
   const onSubmit = vi.fn(async () => result)
   render(<Login onSubmit={onSubmit} notice={notice} />)
   return onSubmit
@@ -75,10 +75,10 @@ describe('Login', () => {
   })
 
   it('shows a notice from the app, e.g. an ended session, as a status and a failed start-up check as an alert', () => {
-    const { unmount } = render(<Login onSubmit={async () => ({ ok: true })} notice="Your session ended. Sign in again." />)
+    const { unmount } = render(<Login onSubmit={async () => ({ ok: true })} notice="sessionEnded" />)
     expect(screen.getByRole('status')).toHaveTextContent('Your session ended. Sign in again.')
     unmount()
-    render(<Login onSubmit={async () => ({ ok: true })} notice="Can't reach the server" />)
+    render(<Login onSubmit={async () => ({ ok: true })} notice="unreachable" />)
     expect(screen.getByRole('alert')).toHaveTextContent("Can't reach the server")
   })
 })

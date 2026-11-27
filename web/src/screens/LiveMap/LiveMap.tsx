@@ -13,6 +13,7 @@ import { useGeofences, useLiveCars, useNow, useRoute, useTrips } from '../../dat
 import { summarizeTrips } from '../../data/derive'
 import type { Geofence, LiveCar, ZoneEvent } from '../../data/types'
 import { zoneEvents } from '../../data/zones'
+import { strings, useLang, useStrings } from '../../i18n/lang'
 import split from '../split.module.css'
 import styles from './LiveMap.module.css'
 import { NO_VALUE, contextOf, lastSeenText, parkedForText, pinDetail, speedText, type ContextIcon } from './liveText'
@@ -85,6 +86,7 @@ function useLastCheckpoint(live: LiveCar, geofences: Geofence[], today: { start:
 function CarCard({ live, index, geofences, now, today, selected, onSelect }: CarCardProps) {
   const trips = useTrips(live.car.id, today.start, today.end)
   const checkpoint = useLastCheckpoint(live, geofences, today)
+  const s = useStrings()
   const todayKm = trips.status === 'ready' ? formatDistance(summarizeTrips(live.car.id, trips.data).distanceM) : NO_VALUE
   const context =
     trips.status === 'ready' ? contextOf({ live, trips: trips.data, geofences, now, todayStart: today.start }) : null
@@ -97,20 +99,20 @@ function CarCard({ live, index, geofences, now, today, selected, onSelect }: Car
           <div className={styles.carText}>
             <div className={styles.carName}>
               {live.car.name}
-              {live.car.test && <span className={styles.testBadge}>Test</span>}
+              {live.car.test && <span className={styles.testBadge}>{s.common.test}</span>}
             </div>
             {live.car.driver !== '' && <div className={styles.driver}>{live.car.driver}</div>}
           </div>
           <StatusPill status={live.status} />
         </div>
         <div className={styles.tiles}>
-          {live.status === 'moving' && <StatTile label="Speed" value={speedText(live)} />}
-          {live.status === 'parked' && <StatTile label="Parked for" value={parkedForText(live)} />}
-          <StatTile label="Last seen" value={lastSeenText(live)} emphasis={live.status === 'nosignal'} />
+          {live.status === 'moving' && <StatTile label={s.live.speed} value={speedText(live)} />}
+          {live.status === 'parked' && <StatTile label={s.live.parkedFor} value={parkedForText(live)} />}
+          <StatTile label={s.live.lastSeen} value={lastSeenText(live)} emphasis={live.status === 'nosignal'} />
           {live.status === 'nosignal' && (
-            <StatTile label="Last fix" value={live.position ? formatClock(live.position.fixTime) : NO_VALUE} />
+            <StatTile label={s.live.lastFix} value={live.position ? formatClock(live.position.fixTime) : NO_VALUE} />
           )}
-          <StatTile label="Today" value={todayKm} />
+          <StatTile label={s.live.today} value={todayKm} />
         </div>
         {context && (
           <div className={styles.context}>
@@ -121,9 +123,7 @@ function CarCard({ live, index, geofences, now, today, selected, onSelect }: Car
         {checkpoint && (
           <div className={`${styles.context} ${styles.checkpoint}`}>
             <span className={styles.flag} aria-hidden="true" />
-            <span>
-              Passed {checkpoint.name} · {formatClock(checkpoint.time)}
-            </span>
+            <span>{s.live.passed(checkpoint.name, formatClock(checkpoint.time))}</span>
           </div>
         )}
       </Card>
@@ -133,13 +133,14 @@ function CarCard({ live, index, geofences, now, today, selected, onSelect }: Car
 
 function summaryText(cars: LiveCar[]): string {
   const count = (s: LiveCar['status']) => cars.filter((c) => c.status === s).length
-  const noSignal = count('nosignal')
-  return `${count('moving')} moving · ${count('parked')} parked${noSignal > 0 ? ` · ${noSignal} no signal` : ''}`
+  return strings().live.summary(count('moving'), count('parked'), count('nosignal'))
 }
 
 export function LiveMap() {
   const live = useLiveCars()
   const geofences = useGeofences()
+  const s = useStrings()
+  const lang = useLang()
   const now = useNow()
   const today = dayBounds(now)
   const [mode, setMode] = useState<MapMode>('3d')
@@ -161,20 +162,20 @@ export function LiveMap() {
         fixTime: c.position?.fixTime ?? null,
         course: c.position?.course ?? null,
       })),
-    // `live` changes identity every second, which is exactly when the callout ages need refreshing.
+    // `live` changes identity every second, which is exactly when the callout ages need refreshing; `lang` re-words them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live],
+    [live, lang],
   )
   const blocked = blockedBy(live)
 
   return (
     <main className={split.main}>
-      <section aria-label="Trucks" className={split.panel}>
+      <section aria-label={s.live.trucks} className={split.panel}>
         <div className={styles.heading}>
-          <h1>Trucks</h1>
+          <h1>{s.live.trucks}</h1>
           {live.status === 'ready' && <div className={styles.summary}>{summaryText(live.data)}</div>}
         </div>
-        {blocked && <AsyncNotice state={blocked} loading="Loading trucks..." />}
+        {blocked && <AsyncNotice state={blocked} loading={s.live.loadingTrucks} />}
         {cars.map((c, i) => (
           <CarCard
             key={c.car.id}
@@ -189,7 +190,7 @@ export function LiveMap() {
         ))}
       </section>
 
-      <section aria-label="Map" className={split.map}>
+      <section aria-label={s.live.map} className={split.map}>
         <LiveMapSurface
           ref={mapRef}
           pins={pins}

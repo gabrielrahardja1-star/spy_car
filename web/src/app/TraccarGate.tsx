@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { TraccarAuth } from '../data/traccar'
 import { DataProvider } from '../data/DataProvider'
 import type { DataSource } from '../data/source'
-import { Login } from '../screens/Login/Login'
+import { useStrings } from '../i18n/lang'
+import { Login, type LoginNotice } from '../screens/Login/Login'
 import { SessionContext } from './session'
 
 type Phase = 'checking' | 'loggedOut' | 'loggedIn'
@@ -22,7 +23,8 @@ interface Props {
  */
 export function TraccarGate({ auth, createSource, children }: Props) {
   const [phase, setPhase] = useState<Phase>('checking')
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<LoginNotice | null>(null)
+  const s = useStrings()
   const [signIns, setSignIns] = useState(0)
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -33,7 +35,7 @@ export function TraccarGate({ auth, createSource, children }: Props) {
       if (cancelled) return
       if (check === 'valid') setPhase('loggedIn')
       else {
-        if (check === 'unreachable') setNotice("Can't reach the server")
+        if (check === 'unreachable') setNotice('unreachable')
         setPhase('loggedOut')
       }
     })
@@ -44,7 +46,7 @@ export function TraccarGate({ auth, createSource, children }: Props) {
 
   const onUnauthorized = useCallback(() => {
     if (phaseRef.current !== 'loggedIn') return
-    setNotice('Your session ended. Sign in again.')
+    setNotice('sessionEnded')
     setPhase('loggedOut')
   }, [])
 
@@ -76,7 +78,7 @@ export function TraccarGate({ auth, createSource, children }: Props) {
     [auth],
   )
 
-  if (phase === 'checking') return <div role="status" style={{ padding: 24 }}>Loading...</div>
+  if (phase === 'checking') return <div role="status" style={{ padding: 24 }}>{s.common.loading}</div>
   if (phase === 'loggedOut') return <Login onSubmit={login} notice={notice} />
   return (
     <SessionContext.Provider value={controls}>

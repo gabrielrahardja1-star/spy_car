@@ -5,6 +5,7 @@ import type { CameraOptions, GeoJSONSource, Map as MapLibreMap, Marker } from 'm
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { Geofence } from '../../data/types'
+import { useLang } from '../../i18n/lang'
 import type { MapMode } from '../ui/MapOverlays'
 import type { CarOverlay } from './carLayer'
 import { modelFor } from './carModels'
@@ -111,6 +112,8 @@ export function HistoryMapView({ path, driven, start, end, stops, car, geofences
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [ready, setReady] = useState(false)
+  // Place labels carry words ("… ZONE"), so they are rebuilt when the language changes.
+  const lang = useLang()
   const tripMarkers = useRef<Marker[]>([])
   const placeMarkers = useRef<Marker[]>([])
   const carMarker = useRef<{ marker: Marker; view: CarMarkerElement } | null>(null)
@@ -316,7 +319,7 @@ export function HistoryMapView({ path, driven, start, end, stops, car, geofences
     map.getSource<GeoJSONSource>(SITE_SOURCE)?.setData(siteFeatures(geofences))
     placeMarkers.current.forEach((m) => m.remove())
     placeMarkers.current = addPlaceMarkers(map, geofences)
-  }, [geofences, ready])
+  }, [geofences, ready, lang])
 
   return <div ref={container} className={styles.map} />
 }

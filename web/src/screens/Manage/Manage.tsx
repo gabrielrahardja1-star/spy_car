@@ -4,6 +4,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { formatDms } from '../../data/coords'
 import { useDataSource } from '../../data/DataProvider'
 import { useCanEditLocations, useCanEditTrucks, useGeofences } from '../../data/hooks'
+import { useStrings } from '../../i18n/lang'
 import split from '../split.module.css'
 import { LocationPanel } from './LocationPanel'
 import { formCircle, type LocationForm } from './locationForm'
@@ -19,6 +20,7 @@ export function Manage() {
   const canEditLocations = useCanEditLocations()
   const geofences = useGeofences()
   const fences = useMemo(() => (geofences.status === 'ready' ? geofences.data : []), [geofences])
+  const s = useStrings().manage
   const [section, setSection] = useState<Section>('trucks')
   const [form, setForm] = useState<LocationForm | null>(null)
   const draft = useMemo(() => (form ? formCircle(form) : null), [form])
@@ -30,21 +32,21 @@ export function Manage() {
   if (!canEditTrucks && !canEditLocations) {
     return (
       <main className={styles.denied}>
-        <h1>Manage</h1>
-        <p>Only an admin account that is not read-only can add or change trucks and locations.</p>
+        <h1>{s.title}</h1>
+        <p>{s.denied}</p>
       </main>
     )
   }
 
   return (
     <main className={split.main}>
-      <section aria-label="Manage" className={split.panel}>
+      <section aria-label={s.title} className={split.panel}>
         <SegmentedControl<Section>
-          label="Manage"
+          label={s.title}
           fill
           options={[
-            { value: 'trucks', label: 'Trucks' },
-            { value: 'locations', label: `Locations${fences.length > 0 ? ` (${fences.length})` : ''}` },
+            { value: 'trucks', label: s.trucks },
+            { value: 'locations', label: fences.length > 0 ? s.locationsN(fences.length) : s.locations },
           ]}
           value={section}
           onChange={(v) => {
@@ -52,7 +54,7 @@ export function Manage() {
             setForm(null)
           }}
         />
-        <h1 className={styles.title}>{section === 'trucks' ? 'Trucks' : 'Locations'}</h1>
+        <h1 className={styles.title}>{section === 'trucks' ? s.trucks : s.locations}</h1>
         {section === 'trucks' && source.trucks && canEditTrucks && <TruckPanel editor={source.trucks} />}
         {section === 'locations' && (
           <LocationPanel
@@ -63,7 +65,7 @@ export function Manage() {
           />
         )}
       </section>
-      <section aria-label="Map" className={split.map}>
+      <section aria-label={s.map} className={split.map}>
         <LiveMapSurface pins={[]} selectedId={null} geofences={fences} trail={[]} mode="2d" onSelect={() => {}} draft={draft} onPick={onPick} />
       </section>
     </main>

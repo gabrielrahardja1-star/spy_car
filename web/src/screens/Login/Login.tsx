@@ -1,17 +1,19 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Card } from '../../components/ui/Card'
+import { LanguageToggle } from '../../components/ui/LanguageToggle'
+import { useStrings } from '../../i18n/lang'
 import type { LoginResult } from '../../data/traccar'
 import styles from './Login.module.css'
 
 interface Props {
   onSubmit: (email: string, password: string) => Promise<LoginResult>
-  /** Shown above the form, e.g. "Your session ended. Sign in again." or a failed start-up check. */
-  notice?: string | null
+  /** Shown above the form: an ended session (as a status) or a failed start-up check (as an alert). */
+  notice?: LoginNotice | null
 }
 
-export const WRONG_LOGIN = 'Wrong email or password'
-export const UNREACHABLE = "Can't reach the server"
+export type LoginNotice = 'sessionEnded' | 'unreachable'
+type LoginError = 'wrong' | 'unreachable'
 
 /** Sign-in form for Traccar mode. The password stays in this component's state only while the user types it. */
 export function Login({ onSubmit, notice }: Props) {
@@ -21,7 +23,8 @@ export function Login({ onSubmit, notice }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<LoginError | null>(null)
+  const s = useStrings()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -31,14 +34,15 @@ export function Login({ onSubmit, notice }: Props) {
     const result = await onSubmit(email.trim(), password)
     // On success the gate swaps this screen out; nothing more to do.
     if (!result.ok) {
-      setError(result.reason === 'invalid' ? WRONG_LOGIN : UNREACHABLE)
+      setError(result.reason === 'invalid' ? 'wrong' : 'unreachable')
       setPassword('')
       setBusy(false)
     }
   }
 
-  const shown = error ?? (notice === UNREACHABLE ? notice : null)
-  const info = error === null && notice !== UNREACHABLE ? notice : null
+  const alertKey = error ?? (notice === 'unreachable' ? notice : null)
+  const shown = alertKey === null ? null : alertKey === 'wrong' ? s.login.wrong : s.common.unreachable
+  const info = error === null && notice === 'sessionEnded' ? s.login.sessionEnded : null
 
   return (
     <main className={styles.page}>
@@ -50,9 +54,10 @@ export function Login({ onSubmit, notice }: Props) {
               <circle cx="12" cy="10" r="2.5" />
             </svg>
           </div>
-          <div className={styles.appName}>Haul Truck Tracker</div>
+          <div className={styles.appName}>{s.shell.appName}</div>
+          <LanguageToggle className={styles.lang} />
         </div>
-        <h1 className={styles.title}>Sign in</h1>
+        <h1 className={styles.title}>{s.login.title}</h1>
         {info && (
           <div role="status" className={styles.info}>
             {info}
@@ -61,7 +66,7 @@ export function Login({ onSubmit, notice }: Props) {
         <form className={styles.form} onSubmit={submit} aria-busy={busy}>
           <div className={styles.field}>
             <label htmlFor={emailId} className={styles.label}>
-              Email
+              {s.login.email}
             </label>
             <input
               id={emailId}
@@ -72,13 +77,13 @@ export function Login({ onSubmit, notice }: Props) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={error === WRONG_LOGIN}
+              aria-invalid={error === 'wrong'}
               aria-describedby={shown ? errorId : undefined}
             />
           </div>
           <div className={styles.field}>
             <label htmlFor={passwordId} className={styles.label}>
-              Password
+              {s.login.password}
             </label>
             <input
               id={passwordId}
@@ -89,7 +94,7 @@ export function Login({ onSubmit, notice }: Props) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error === WRONG_LOGIN}
+              aria-invalid={error === 'wrong'}
               aria-describedby={shown ? errorId : undefined}
             />
           </div>
@@ -99,7 +104,7 @@ export function Login({ onSubmit, notice }: Props) {
             </div>
           )}
           <button type="submit" className={styles.submit} disabled={busy}>
-            {busy ? 'Signing in...' : 'Sign in'}
+            {busy ? s.login.signingIn : s.login.title}
           </button>
         </form>
       </Card>

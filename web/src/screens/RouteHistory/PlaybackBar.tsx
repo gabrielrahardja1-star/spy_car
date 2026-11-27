@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { formatClock } from '../../data/format'
+import { useStrings } from '../../i18n/lang'
 import styles from './PlaybackBar.module.css'
 import type { PlaybackSpeed } from './usePlayback'
 
@@ -33,6 +34,7 @@ const clock = (t: number | null) => (t === null ? '--:--' : formatClock(t))
 
 export function PlaybackBar({ disabled, playing, speed, time, fraction, start, end, ticks, onToggle, onSeek, onCycleSpeed }: PlaybackBarProps) {
   const percent = `${Math.min(100, Math.max(0, fraction * 100))}%`
+  const s = useStrings()
 
   // Arrow keys step by a visible amount (the native step is 0.1% of the trip, a few seconds).
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -45,8 +47,8 @@ export function PlaybackBar({ disabled, playing, speed, time, fraction, start, e
   }
 
   return (
-    <div className={styles.playback} role="group" aria-label="Playback" aria-disabled={disabled || undefined}>
-      <button type="button" className={styles.playButton} aria-label={playing ? 'Pause route' : 'Play route'} disabled={disabled} onClick={onToggle}>
+    <div className={styles.playback} role="group" aria-label={s.playback.group} aria-disabled={disabled || undefined}>
+      <button type="button" className={styles.playButton} aria-label={playing ? s.playback.pause : s.playback.play} disabled={disabled} onClick={onToggle}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           {playing ? <path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}
         </svg>
@@ -70,7 +72,7 @@ export function PlaybackBar({ disabled, playing, speed, time, fraction, start, e
             step={1}
             value={Math.round(fraction * SCRUB_MAX)}
             disabled={disabled}
-            aria-label="Playback position"
+            aria-label={s.playback.position}
             aria-valuetext={clock(time)}
             onChange={(e) => onSeek(Number(e.target.value) / SCRUB_MAX)}
             onKeyDown={onKeyDown}
@@ -78,10 +80,10 @@ export function PlaybackBar({ disabled, playing, speed, time, fraction, start, e
         </div>
         <div className={styles.range}>
           <span>{clock(start)}</span>
-          <span>{start === null ? '--:--' : end === null ? 'now' : formatClock(end)}</span>
+          <span>{start === null ? '--:--' : end === null ? s.common.now : formatClock(end)}</span>
         </div>
       </div>
-      <button type="button" className={styles.speed} aria-label={`Playback speed, ${speed} times`} disabled={disabled} onClick={onCycleSpeed}>
+      <button type="button" className={styles.speed} aria-label={s.playback.speed(speed)} disabled={disabled} onClick={onCycleSpeed}>
         {speed}×
       </button>
     </div>

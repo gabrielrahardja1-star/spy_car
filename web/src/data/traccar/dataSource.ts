@@ -22,6 +22,7 @@ import { derivePauses, totalPauseMs } from './pauses'
 import { createLiveSocket, type SocketCtor } from './socket'
 import { circleWkt } from './wkt'
 import { LOCATION_TYPE } from './convert'
+import { strings } from '../../i18n/lang'
 
 /** Trips are asked for from this long before `from`, so a drive that began before the range is returned whole (as the mock does). */
 const TRIP_PADDING_MS = 6 * 60 * 60 * 1000
@@ -142,7 +143,7 @@ export function createTraccarDataSource(opts: TraccarSourceOptions = {}): DataSo
         if (created) await shareWithEveryone({ geofenceId: created.id })
       } else {
         const current = (await getRawGeofences()).find((g) => String(g.id) === id)
-        if (!current) throw new EditRefused('That location no longer exists. Reload the page.')
+        if (!current) throw new EditRefused(strings().refused.locationGone)
         await http.send('PUT', `/api/geofences/${id}`, { ...current, ...fields, attributes: { ...current.attributes, type } })
       }
       geofencesChanged()
@@ -187,7 +188,7 @@ export function createTraccarDataSource(opts: TraccarSourceOptions = {}): DataSo
   const deviceById = async (id: string): Promise<TraccarDevice> => {
     getDevices.reset()
     const device = (await getDevices()).find((d) => String(d.id) === id)
-    if (!device) throw new EditRefused('That truck no longer exists. Reload the page.')
+    if (!device) throw new EditRefused(strings().refused.truckGone)
     return device
   }
   const trucks: TruckEditor = {

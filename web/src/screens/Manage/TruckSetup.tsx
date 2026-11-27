@@ -1,6 +1,7 @@
 import { config } from '../../config'
 import type { TruckRecord } from '../../data/source'
 import { OSMAND_PORT, trackerModel } from '../../data/trackers'
+import { useStrings } from '../../i18n/lang'
 import styles from './adminPanel.module.css'
 
 /** The server address to show; a plain-word placeholder (no angle brackets, which a shell would read as redirection). */
@@ -9,18 +10,21 @@ const server = () => config.trackerServer || 'SERVER-IP'
 /** How to make a truck start reporting: the simulator command, the phone app's settings or the tracker's settings. */
 export function TruckSetup({ truck }: { truck: TruckRecord }) {
   const host = server()
-  const unset = config.trackerServer === '' && (
-    <p className={styles.note}>Replace SERVER-IP with the server's IP address (set VITE_TRACKER_SERVER to show it here).</p>
-  )
+  const s = useStrings().setup
+  const unset = config.trackerServer === '' && <p className={styles.note}>{s.replaceServer}</p>
 
   if (truck.source === 'simulator') {
     return (
       <div className={styles.setup}>
-        <p>On a computer with this project, in the <code>web</code> folder, run:</p>
+        <p>
+          {s.simRun[0]}
+          <code>web</code>
+          {s.simRun[1]}
+        </p>
         <pre className={styles.code}>
           {`npm run simulate-car -- --host ${host} --id ${truck.trackerId} --profile dump-truck --lat -3.176917 --lon 115.273364 --to-lat -3.172511 --to-lon 115.281808`}
         </pre>
-        <p className={styles.note}>It drives CWP to Area 2 and back on real roads until you press Ctrl+C. Change --lat/--lon for another start point.</p>
+        <p className={styles.note}>{s.simNote}</p>
         {unset}
       </div>
     )
@@ -29,20 +33,20 @@ export function TruckSetup({ truck }: { truck: TruckRecord }) {
   if (truck.source === 'phone') {
     return (
       <div className={styles.setup}>
-        <p>In the Traccar Client app on the phone:</p>
+        <p>{s.phoneIntro}</p>
         <dl className={styles.settings}>
-          <dt>Server URL</dt>
+          <dt>{s.serverUrl}</dt>
           <dd>
             <code>{`http://${host}:${OSMAND_PORT}`}</code>
           </dd>
-          <dt>Device identifier</dt>
+          <dt>{s.deviceIdentifier}</dt>
           <dd>
             <code>{truck.trackerId}</code>
           </dd>
-          <dt>Frequency</dt>
+          <dt>{s.frequency}</dt>
           <dd>10 s</dd>
         </dl>
-        <p className={styles.note}>Then switch Service status on. Keep the phone charging in the cab.</p>
+        <p className={styles.note}>{s.phoneNote}</p>
         {unset}
       </div>
     )
@@ -52,37 +56,39 @@ export function TruckSetup({ truck }: { truck: TruckRecord }) {
   if (!model) {
     return (
       <div className={styles.setup}>
-        <p>
-          This tracker model is not set up on the server yet. Send its make and model to whoever maintains the server so its
-          protocol can be enabled.
-        </p>
+        <p>{s.unknownModel}</p>
       </div>
     )
   }
+  const bind = s.bindNote(model.port)
   return (
     <div className={styles.setup}>
-      <p>Set the tracker to send its positions to:</p>
+      <p>{s.trackerIntro}</p>
       <dl className={styles.settings}>
-        <dt>Server</dt>
+        <dt>{s.server}</dt>
         <dd>
           <code>{host}</code>
         </dd>
-        <dt>Port</dt>
+        <dt>{s.port}</dt>
         <dd>
-          <code>{model.port}</code> (TCP, {model.protocol} protocol)
+          <code>{model.port}</code> {s.protocol(model.protocol)}
         </dd>
-        <dt>Device ID</dt>
+        <dt>{s.deviceIdTracker}</dt>
         <dd>
-          <code>{truck.trackerId}</code> (its IMEI, nothing to set)
+          <code>{truck.trackerId}</code> {s.imeiNote}
         </dd>
       </dl>
+      <p className={styles.note}>{s.smsNote(truck.phone)}</p>
       <p className={styles.note}>
-        Trackers are usually set by SMS to their SIM{truck.phone ? ` (${truck.phone})` : ''}; the exact message is in the
-        tracker's manual. The SIM needs mobile data, and its APN may need setting too.
-      </p>
-      <p className={styles.note}>
-        Once per tracker family, on the server: set <code>{model.bindVar}=0.0.0.0</code> in <code>deploy/.env</code> and run{' '}
-        <code>docker compose up -d</code> in <code>deploy/</code>, so port {model.port} accepts connections.
+        {bind[0]}
+        <code>{model.bindVar}=0.0.0.0</code>
+        {bind[1]}
+        <code>deploy/.env</code>
+        {bind[2]}
+        <code>docker compose up -d</code>
+        {bind[3]}
+        <code>deploy/</code>
+        {bind[4]}
       </p>
       {unset}
     </div>

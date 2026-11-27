@@ -12,6 +12,7 @@ import { summarizeTrips } from '../../data/derive'
 import type { Car, Geofence, Position, Trip } from '../../data/types'
 import { addDays, dayBounds, formatClock, formatDayLabel, formatDistance, formatDuration } from '../../data/format'
 import { useCars, useGeofences, useNow, useTrips, type Async } from '../../data/hooks'
+import { strings, useStrings } from '../../i18n/lang'
 import { eventsOf, type TimelineEvent } from './events'
 import split from '../split.module.css'
 import { stopsSummary, tripAddressLine, tripCountText, tripTimeRange, tripTitle } from '../shared/tripText'
@@ -55,6 +56,7 @@ interface TripCardProps {
 function TripCard({ trip, geofences, route, selected, canSeek, onSelect, onSeek }: TripCardProps) {
   const inProgress = trip.endTime === null
   const showDetail = selected && !inProgress
+  const s = useStrings().history
   return (
     <div role="group" aria-label={tripTitle(trip)}>
       {/* The card's padding lives on its buttons, so the whole card is the click target. */}
@@ -73,16 +75,16 @@ function TripCard({ trip, geofences, route, selected, canSeek, onSelect, onSeek 
           {inProgress && (
             <span className={styles.progress}>
               <span className={styles.progressDot} aria-hidden="true" />
-              In progress · {formatDistance(trip.distanceM)} so far
+              {s.inProgressSoFar(formatDistance(trip.distanceM))}
             </span>
           )}
         </button>
         {showDetail && (
           <div className={styles.detail}>
             <div className={styles.tiles}>
-              <StatTile label="Distance" value={formatDistance(trip.distanceM)} />
-              <StatTile label="Driving" value={formatDuration(trip.drivingMs)} />
-              <StatTile label="Stops" value={stopsSummary(trip)} />
+              <StatTile label={s.distance} value={formatDistance(trip.distanceM)} />
+              <StatTile label={s.driving} value={formatDuration(trip.drivingMs)} />
+              <StatTile label={s.stops} value={stopsSummary(trip)} />
             </div>
             <ul className={styles.events}>
               {eventsOf(trip, geofences, route).map((e, i) => (
@@ -92,7 +94,7 @@ function TripCard({ trip, geofences, route, selected, canSeek, onSelect, onSeek 
                     className={styles.event}
                     style={{ color: eventColor[e.kind].color }}
                     disabled={!canSeek}
-                    aria-label={`Go to ${formatClock(e.time)}, ${e.text}`}
+                    aria-label={s.goTo(formatClock(e.time), e.text)}
                     onClick={() => onSeek(e.time)}
                   >
                     <span className={`${styles.marker} ${eventColor[e.kind].shape}`} aria-hidden="true" />
@@ -111,17 +113,19 @@ function TripCard({ trip, geofences, route, selected, canSeek, onSelect, onSeek 
 
 /** Why the map has no route to show right now, or null when it has one. */
 function mapNotice(trips: Async<Trip[]>, trip: Trip | null, route: Async<Position[]>): string | null {
-  if (trips.status === 'loading') return 'Loading route...'
-  if (trips.status === 'error') return "Can't load routes"
-  if (!trip) return 'No route to show on this day'
-  if (route.status === 'loading') return 'Loading route...'
-  if (route.status === 'error') return "Can't load this route"
-  return route.data.length === 0 ? 'No route points for this trip' : null
+  const s = strings().history
+  if (trips.status === 'loading') return s.loadingRoute
+  if (trips.status === 'error') return s.cantLoadRoutes
+  if (!trip) return s.noRouteDay
+  if (route.status === 'loading') return s.loadingRoute
+  if (route.status === 'error') return s.cantLoadRoute
+  return route.data.length === 0 ? s.noRoutePoints : null
 }
 
 function HistoryBody({ cars }: { cars: Car[] }) {
   const now = useNow()
   const geofences = useGeofences()
+  const s = useStrings()
   const [pickedCar, setPickedCar] = useState<string | null>(null)
   const [pickedDay, setPickedDay] = useState<number | null>(null) // null = today
   const [pickedTrip, setPickedTrip] = useState<string | null>(null)
@@ -157,11 +161,11 @@ function HistoryBody({ cars }: { cars: Car[] }) {
 
   return (
     <main className={split.main}>
-      <section aria-label="Trips" className={split.panel}>
-        <h1 className={split.title}>Route history</h1>
+      <section aria-label={s.history.trips} className={split.panel}>
+        <h1 className={split.title}>{s.history.title}</h1>
 
         <SegmentedControl
-          label="Truck"
+          label={s.history.truck}
           fill
           value={car.id}
           onChange={(id) => {
@@ -172,25 +176,25 @@ function HistoryBody({ cars }: { cars: Car[] }) {
         />
 
         <div className={styles.dayPicker}>
-          <IconButton aria-label="Previous day" onClick={() => goDay(-1)}>
+          <IconButton aria-label={s.history.prevDay} onClick={() => goDay(-1)}>
             <Chevron dir="left" />
           </IconButton>
           <div className={styles.dayText}>
             <div className={styles.dayLabel}>{formatDayLabel(dayStart)}</div>
             <div className={styles.daySummary}>
               {summary
-                ? `${tripCountText(summary.tripCount)} · ${formatDistance(summary.distanceM)} · ${formatDuration(summary.drivingMs)} driving`
+                ? s.history.daySummary(tripCountText(summary.tripCount), formatDistance(summary.distanceM), formatDuration(summary.drivingMs))
                 : ' '}
             </div>
           </div>
           {/* Disabled on today: there is no later day to show. */}
-          <IconButton aria-label="Next day" disabled={isToday} onClick={() => goDay(1)}>
+          <IconButton aria-label={s.history.nextDay} disabled={isToday} onClick={() => goDay(1)}>
             <Chevron dir="right" />
           </IconButton>
         </div>
 
-        {blocked && <AsyncNotice state={blocked} loading="Loading trips..." />}
-        {tripsAsync.status === 'ready' && trips.length === 0 && <EmptyNotice>No trips on this day</EmptyNotice>}
+        {blocked && <AsyncNotice state={blocked} loading={s.history.loadingTrips} />}
+        {tripsAsync.status === 'ready' && trips.length === 0 && <EmptyNotice>{s.history.noTrips}</EmptyNotice>}
         {trips.map((trip) => (
           <TripCard
             key={trip.id}
@@ -205,7 +209,7 @@ function HistoryBody({ cars }: { cars: Car[] }) {
         ))}
       </section>
 
-      <section aria-label="Route map" className={split.map}>
+      <section aria-label={s.history.routeMap} className={split.map}>
         <TripMap
           trip={selectedTrip}
           car={car}
@@ -226,7 +230,7 @@ function HistoryBody({ cars }: { cars: Car[] }) {
             <ModeToggle inline mode={mode} onChange={setMode} />
             <ViewControls
               inline
-              fitLabel="Fit route"
+              fitLabel={s.map.fitRoute}
               onFit={() => mapRef.current?.fitRoute()}
               onZoomIn={() => mapRef.current?.zoomBy(1)}
               onZoomOut={() => mapRef.current?.zoomBy(-1)}
@@ -253,15 +257,16 @@ function HistoryBody({ cars }: { cars: Car[] }) {
 
 export function RouteHistory() {
   const cars = useCars()
+  const s = useStrings()
   if (cars.status !== 'ready' || cars.data.length === 0) {
     return (
       <main className={split.main}>
-        <section aria-label="Trips" className={split.panel}>
-          <h1 className={split.title}>Route history</h1>
+        <section aria-label={s.history.trips} className={split.panel}>
+          <h1 className={split.title}>{s.history.title}</h1>
           {cars.status === 'ready' ? (
-            <EmptyNotice>No trucks set up</EmptyNotice>
+            <EmptyNotice>{s.history.noTrucks}</EmptyNotice>
           ) : (
-            <AsyncNotice state={cars} loading="Loading trucks..." />
+            <AsyncNotice state={cars} loading={s.live.loadingTrucks} />
           )}
         </section>
       </main>

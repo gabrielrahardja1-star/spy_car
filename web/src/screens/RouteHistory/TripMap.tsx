@@ -7,6 +7,7 @@ import { distanceAlong, drivenCoordinates, positionAt, routeCoordinates } from '
 import type { MapMode } from '../../components/ui/MapOverlays'
 import { formatClock, formatDistance, formatDuration } from '../../data/format'
 import type { Car, Geofence, Position, Trip } from '../../data/types'
+import { useLang, useStrings } from '../../i18n/lang'
 
 interface TripMapProps {
   trip: Trip | null
@@ -25,6 +26,8 @@ interface TripMapProps {
 /** The route map for the selected trip, with the car at the replay time. Re-renders every animation frame while playing. */
 export function TripMap({ trip, car, carIndex, fixes, time, geofences, mode, mapRef }: TripMapProps) {
   const path = useMemo(() => routeCoordinates(fixes), [fixes])
+  const s = useStrings()
+  const lang = useLang()
   const driven = useMemo(() => (time === null ? [] : drivenCoordinates(fixes, time)), [fixes, time])
 
   // Every pill sits left of its point: the car's callout is on the right, so it never covers a label as the car passes.
@@ -32,25 +35,30 @@ export function TripMap({ trip, car, carIndex, fixes, time, geofences, mode, map
     const first = fixes[0]
     const last = fixes[fixes.length - 1]
     if (!trip || !first || !last) return { start: null, end: null, stops: [] }
-    const start: TripMarker = { position: [first.lon, first.lat], label: `Start ${formatClock(trip.startTime)}`, side: 'left' }
+    const start: TripMarker = { position: [first.lon, first.lat], label: s.tripMap.start(formatClock(trip.startTime)), side: 'left' }
     // A trip still under way has not ended anywhere yet.
     const end: TripMarker | null =
       trip.endTime === null
         ? null
-        : { position: [last.lon, last.lat], label: `${trip.endPlace ?? 'End'} ${formatClock(trip.endTime)}`, side: 'left' }
-    const stops = trip.stops.map((s): TripMarker => ({
-      position: [s.lon, s.lat] as LngLat,
-      label: `Stop · ${formatDuration(s.durationMs)}`,
+        : { position: [last.lon, last.lat], label: `${trip.endPlace ?? s.tripMap.end} ${formatClock(trip.endTime)}`, side: 'left' }
+    const stops = trip.stops.map((stop): TripMarker => ({
+      position: [stop.lon, stop.lat] as LngLat,
+      label: s.tripMap.stop(formatDuration(stop.durationMs)),
       side: 'left',
     }))
     return { start, end, stops }
-  }, [trip, fixes])
+    // `lang` re-words the labels.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip, fixes, lang])
 
   const point = time === null ? null : positionAt(fixes, time)
-  const title = time === null ? '' : `${car.name} at ${formatClock(time)}`
+  const title = time === null ? '' : s.tripMap.carAt(car.name, formatClock(time))
   const detail =
     point && time !== null && trip
-      ? `${Math.round(point.speedKmh)} km/h · ${formatDistance(distanceAlong(fixes, time, trip.endTime === null ? undefined : trip.distanceM))} in`
+      ? s.tripMap.detail(
+          s.common.kmh(Math.round(point.speedKmh)),
+          formatDistance(distanceAlong(fixes, time, trip.endTime === null ? undefined : trip.distanceM)),
+        )
       : ''
   const historyCar: HistoryCar | null = point
     ? { index: carIndex, position: [point.lon, point.lat], course: point.course, title, detail }
@@ -73,7 +81,7 @@ export function TripMap({ trip, car, carIndex, fixes, time, geofences, mode, map
     trip && historyCar && markers.start
       ? {
           startLabel: markers.start.label,
-          endLabel: markers.end?.label ?? 'In progress',
+          endLabel: markers.end?.label ?? s.tripMap.inProgress,
           stopLabels: markers.stops.map((s) => s.label),
           callout: { title: historyCar.title, detail: historyCar.detail },
         }
