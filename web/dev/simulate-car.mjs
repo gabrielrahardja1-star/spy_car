@@ -32,7 +32,7 @@
 // in rows of 10, with each new row 12 m further out, the way a dump fills up.
 // Example, mine site in South Kalimantan, pit about 1.6 km west of "Area 2" (3°10'21.04"S 115°16'54.51"E):
 //   node dev/simulate-car.mjs --host 203.0.113.10 --id dt-01 --profile dump-truck \
-//     --lat -3.16880 --lon 115.26846 --to-lat -3.172511 --to-lon 115.281808
+//     --lat -3.16880 --lon 115.26846 --to-lat -3.170758 --to-lon 115.283134
 // Remote haul roads are often missing from OpenStreetMap; if the routing service finds no route, pick points on a mapped road.
 //
 // A test truck that works shifts, forever (--schedule, dump truck only): it hauls during the shift, parks at the start
@@ -49,7 +49,7 @@
 //   --gps-noise   metres of GPS wander added to every position (default 2 in schedule mode, 0 otherwise)
 // Example (the server runs this as the sim-dt01 service, see deploy/docker-compose.yml):
 //   node dev/simulate-car.mjs --host 203.0.113.10 --id sim-dt-01 --profile dump-truck --schedule --state sim-dt-01.json \
-//     --lat -3.176917 --lon 115.273364 --to-lat -3.172511 --to-lon 115.281808
+//     --lat -3.176776 --lon 115.27354 --to-lat -3.170758 --to-lon 115.283134
 //
 // Only ever send to your own server. Positions are made up and mean nothing.
 
@@ -73,7 +73,7 @@ const starts = args
   .flatMap((a, i) => (a.startsWith('--start=') ? [a.slice(8)] : a === '--start' && args[i + 1] ? [args[i + 1]] : []))
   .map((text) => {
     const m = /^(.+):\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)$/.exec(text.trim())
-    if (!m) throw new Error(`Not a start point: ${text} (use NAME:LAT,LON, e.g. CWP:-3.176917,115.273364)`)
+    if (!m) throw new Error(`Not a start point: ${text} (use NAME:LAT,LON, e.g. CWP:-3.176776,115.27354)`)
     return { name: m[1].trim(), lat: Number(m[2]), lon: Number(m[3]) }
   })
 const lat0 = starts.length > 0 ? starts[0].lat : Number(opt('lat', -6.2022))

@@ -96,7 +96,7 @@ describe('Manage', () => {
 
   it('adds a start point pasted as on WhatsApp, warns about an overlap, edits and deletes', async () => {
     renderApp('/manage')
-    await userEvent.click(await screen.findByRole('button', { name: 'Locations (6)' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Locations (7)' }))
     expect(within(screen.getByRole('list', { name: 'Start points' })).getByText('Belakang Conveyor')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'End point' })).getByText('Area 2')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Checkpoints' })).getByText('CP Area 2 gate')).toBeInTheDocument()
@@ -122,7 +122,7 @@ describe('Manage', () => {
     // Right on top of Klinik: warned first, saved on the second press.
     await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     await userEvent.type(screen.getByLabelText('Name'), 'Klinik 2')
-    await userEvent.type(screen.getByLabelText('Location'), '-3.178875, 115.272158')
+    await userEvent.type(screen.getByLabelText('Location'), '-3.179011, 115.272404')
     await save()
     expect(screen.getByRole('alert')).toHaveTextContent('This circle overlaps Klinik.')
     await save()

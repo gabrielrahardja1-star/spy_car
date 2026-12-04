@@ -22,7 +22,7 @@ export function TruckSetup({ truck }: { truck: TruckRecord }) {
           {s.simRun[1]}
         </p>
         <pre className={styles.code}>
-          {`npm run simulate-car -- --host ${host} --id ${truck.trackerId} --profile dump-truck --lat -3.176917 --lon 115.273364 --to-lat -3.172511 --to-lon 115.281808`}
+          {`npm run simulate-car -- --host ${host} --id ${truck.trackerId} --profile dump-truck --lat -3.176776 --lon 115.27354 --to-lat -3.170758 --to-lon 115.283134`}
         </pre>
         <p className={styles.note}>{s.simNote}</p>
         {unset}

@@ -42,7 +42,7 @@ export interface LiveMapViewProps {
 const PITCH_3D = 55
 const BEARING_3D = -20
 const SELECT_ZOOM = 15
-const DEFAULT_CENTER: LngLat = [115.2812, -3.1721] // Area 2 haul site
+const DEFAULT_CENTER: LngLat = [115.2831, -3.1708] // Area 2 haul site
 const MIN_GLIDE_MS = 600
 const MAX_GLIDE_MS = 3000
 

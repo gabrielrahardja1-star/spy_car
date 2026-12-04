@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Adds the site's locations to Traccar in one go: the four start points and Area 2, the end point (dump).
+// Adds the site's locations to Traccar in one go: the five start points and Area 2, the end point (dump).
 // The same as adding them one by one in the app's Manage tab. A location that already exists (same name) is checked:
 // if its type or circle differs it is reported, and --fix sets it right. Safe to run twice. Each new one is shared with
 // every user, like the app does.
@@ -15,12 +15,13 @@
 import { createInterface } from 'node:readline'
 
 const LOCATIONS = [
-  // name, type (start | end | checkpoint), latitude, longitude, radius in metres. Coordinates as given from site, Nov 2026.
-  ['Area 2', 'end', -3.172511, 115.281808, 150], //               3°10'21.04"S 115°16'54.51"E
-  ['Klinik', 'start', -3.178875, 115.272158, 50], //              3°10'43.95"S 115°16'19.77"E
-  ['Ventilasi', 'start', -3.177925, 115.273756, 50], //           3°10'40.53"S 115°16'25.52"E
-  ['CWP', 'start', -3.176917, 115.273364, 50], //                 3°10'36.90"S 115°16'24.11"E
-  ['Belakang Conveyor', 'start', -3.176414, 115.275161, 50], //   3°10'35.09"S 115°16'30.58"E
+  // name, type (start | end | checkpoint), latitude, longitude, radius in metres. Coordinates as given from site, Dec 2026.
+  ['Area 2', 'end', -3.170758, 115.283134, 150], //               3°10'14.73"S 115°16'59.28"E
+  ['Klinik', 'start', -3.179011, 115.272404, 35], //              3°10'44.44"S 115°16'20.65"E
+  ['Ventilasi', 'start', -3.17791, 115.273629, 35], //            3°10'40.48"S 115°16'25.06"E
+  ['CWP', 'start', -3.176776, 115.27354, 35], //                  3°10'36.39"S 115°16'24.75"E
+  ['CWP 2', 'start', -3.176102, 115.273492, 35], //               3°10'33.97"S 115°16'24.57"E
+  ['Belakang Conveyor', 'start', -3.176414, 115.275161, 35], //   3°10'35.09"S 115°16'30.58"E
 ]
 
 const args = process.argv.slice(2)

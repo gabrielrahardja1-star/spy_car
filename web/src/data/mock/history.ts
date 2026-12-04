@@ -1,6 +1,6 @@
 // Seeded history for the 30 local days before today: shifts of haul cycles between a start point and Area 2.
 import type { Position, SignalGap, Trip } from '../types'
-import { CONVEYOR, CWP, KLINIK, VENTILASI, type StartPoint } from './places'
+import { CONVEYOR, CWP, CWP2, KLINIK, VENTILASI, type StartPoint } from './places'
 import { roadPath } from './route'
 import { DUMP_MS, LOAD_MS } from './today'
 import { buildTrip, type StopPlan } from './trips'
@@ -24,7 +24,7 @@ export interface History {
 const IDLE_CHANCE = [0.7, 0.1, 0.07, 0.07, 0.1, 0.12, 0.4]
 /** Start points each truck is sent to, with their chance. */
 const ASSIGNMENTS: [StartPoint, number][][] = [
-  [[CWP, 0.6], [CONVEYOR, 0.4]],
+  [[CWP, 0.35], [CWP2, 0.25], [CONVEYOR, 0.4]],
   [[VENTILASI, 0.55], [KLINIK, 0.45]],
 ]
 

@@ -26,7 +26,7 @@ describe('mock data source', () => {
     vi.useRealTimers()
   })
 
-  it('lists two trucks, the Area 2 end point, four start points and the gate checkpoint, with closed rings', async () => {
+  it('lists two trucks, the Area 2 end point, five start points and the gate checkpoint, with closed rings', async () => {
     const ds = createMockDataSource({ now: () => NOW })
     expect((await ds.getCars()).map((c) => [c.id, c.name, c.driver])).toEqual([
       ['c1', 'DT-01', '[Driver name]'],
@@ -38,6 +38,7 @@ describe('mock data source', () => {
       ['Klinik', 'place'],
       ['Ventilasi', 'place'],
       ['CWP', 'place'],
+      ['CWP 2', 'place'],
       ['Belakang Conveyor', 'place'],
       ['CP Area 2 gate', 'checkpoint'],
     ])
@@ -113,8 +114,8 @@ describe('mock data source', () => {
     expect(c1.length).toBeGreaterThan(30)
     c1.forEach((t, i) => {
       expect([t.startPlace, t.endPlace]).toEqual(i % 2 === 0 ? ['CWP', 'Area 2'] : ['Area 2', 'CWP'])
-      expect(t.distanceM / 1000).toBeGreaterThan(1.3)
-      expect(t.distanceM / 1000).toBeLessThan(1.5)
+      expect(t.distanceM / 1000).toBeGreaterThan(1.6)
+      expect(t.distanceM / 1000).toBeLessThan(1.8)
       expect(t.stops).toEqual([])
       if (i > 0) expect(t.startTime - c1[i - 1].endTime!).toBeGreaterThanOrEqual(5 * MINUTE)
     })
@@ -122,8 +123,8 @@ describe('mock data source', () => {
     // DT-02: one loaded run from Ventilasi.
     expect(c2).toHaveLength(1)
     expect([c2[0].startPlace, c2[0].endPlace]).toEqual(['Ventilasi', 'Area 2'])
-    expect(c2[0].distanceM / 1000).toBeGreaterThan(1.5) // the 6 minute gap cuts a corner of the 2.3 km road
-    expect(c2[0].distanceM / 1000).toBeLessThan(2.4)
+    expect(c2[0].distanceM / 1000).toBeGreaterThan(1.5) // the 6 minute gap cuts a corner of the 2.6 km road
+    expect(c2[0].distanceM / 1000).toBeLessThan(2.7)
     expect(c2[0].stops.map((s) => s.durationMs)).toEqual([7 * MINUTE])
     for (const t of trips) expect(t.startTime).toBeGreaterThanOrEqual(TODAY)
     const latest = await ds.getLatestPositions()
@@ -312,17 +313,19 @@ describe('mock history realism', () => {
       [
         'Area 2 > Belakang Conveyor',
         'Area 2 > CWP',
+        'Area 2 > CWP 2',
         'Area 2 > Klinik',
         'Area 2 > Ventilasi',
         'Belakang Conveyor > Area 2',
+        'CWP 2 > Area 2',
         'CWP > Area 2',
         'Klinik > Area 2',
         'Ventilasi > Area 2',
       ],
     )
-    // DT-01 works CWP and Belakang Conveyor, DT-02 Ventilasi and Klinik.
+    // DT-01 works CWP, CWP 2 and Belakang Conveyor, DT-02 Ventilasi and Klinik.
     expect(trips.some((t) => t.carId === 'c1' && ['Ventilasi', 'Klinik'].includes(t.startPlace ?? ''))).toBe(false)
-    expect(trips.some((t) => t.carId === 'c2' && ['CWP', 'Belakang Conveyor'].includes(t.startPlace ?? ''))).toBe(false)
+    expect(trips.some((t) => t.carId === 'c2' && ['CWP', 'CWP 2', 'Belakang Conveyor'].includes(t.startPlace ?? ''))).toBe(false)
     const perDay = ['c1', 'c2'].flatMap((c) => days.map((d) => dayTrips(trips, c, d).length))
     expect(Math.max(...perDay)).toBeGreaterThan(30)
     expect(perDay.filter((n) => n > 0 && n < 20).length).toBeGreaterThan(3)
@@ -366,7 +369,7 @@ describe('mock history realism', () => {
       gaps.push(...mine)
     }
     expect(gaps.length).toBeGreaterThanOrEqual(2)
-    expect(gaps.length).toBeLessThanOrEqual(12)
+    expect(gaps.length).toBeLessThanOrEqual(15)
     for (const g of gaps) expect(g.durationMs).toBeGreaterThan(config.noSignalMs)
   })
 

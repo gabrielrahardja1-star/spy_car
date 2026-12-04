@@ -39,7 +39,7 @@ only carries web traffic.
 One HTTP request per position, query string only:
 
 ```
-POST http://VPS-IP:5055/?id=sim-dt-03&timestamp=1762650000&lat=-3.172511&lon=115.281808&speed=12.4&bearing=270&altitude=10&hdop=1
+POST http://VPS-IP:5055/?id=sim-dt-03&timestamp=1762650000&lat=-3.170758&lon=115.283134&speed=12.4&bearing=270&altitude=10&hdop=1
 ```
 
 | Field | Meaning |

@@ -357,7 +357,7 @@ then keeps driving live until you press Ctrl+C. The computer running it needs in
    Example for the pit west of Area 2 (South Kalimantan site):
 
    ```sh
-   npm run simulate-car -- --host tracker-server-ip --id dt-01 --profile dump-truck --lat -3.16880 --lon 115.26846 --to-lat -3.172511 --to-lon 115.281808
+   npm run simulate-car -- --host tracker-server-ip --id dt-01 --profile dump-truck --lat -3.16880 --lon 115.26846 --to-lat -3.170758 --to-lon 115.283134
    ```
 3. Open the app and check Live map, Route history (today) and Dashboard.
 4. Afterwards, delete the `Test Car` device in the admin screen.
