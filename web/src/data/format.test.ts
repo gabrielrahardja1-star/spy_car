@@ -11,6 +11,8 @@ import {
   formatHm,
   formatKmValue,
   formatShortDay,
+  fromDateInput,
+  toDateInput,
 } from './format'
 
 const H = 3_600_000
@@ -93,6 +95,20 @@ describe('day labels', () => {
     const t = utc('2026-10-07T18:00:00Z') // 02:00 on the 8th in Makassar
     expect(formatDayLabel(t, MAK)).toBe('Thu 8 Oct 2026')
     expect(formatDayLabel(t, 'UTC')).toBe('Wed 7 Oct 2026')
+  })
+})
+
+describe('date input values', () => {
+  it('names the local day, not the UTC one', () => {
+    expect(toDateInput(utc('2026-10-07T16:00:00Z'), MAK)).toBe('2026-10-08')
+    expect(toDateInput(utc('2026-10-07T15:59:00Z'), MAK)).toBe('2026-10-07')
+  })
+  it('reads back to the start of that local day', () => {
+    expect(fromDateInput('2026-10-08', MAK)).toBe(utc('2026-10-07T16:00:00Z'))
+    expect(fromDateInput(toDateInput(utc('2026-03-29T10:00:00Z'), 'Europe/Berlin'), 'Europe/Berlin')).toBe(utc('2026-03-28T23:00:00Z'))
+  })
+  it('is null for an emptied or broken value', () => {
+    for (const bad of ['', '2026-13-01', '8/10/2026', '2026-10-00']) expect(fromDateInput(bad, MAK)).toBeNull()
   })
 })
 

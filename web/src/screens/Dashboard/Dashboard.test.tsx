@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays, dayBounds, formatDistance, formatDuration } from '../../data/format'
@@ -455,6 +455,69 @@ describe('Dashboard loading and errors', () => {
 
 describe('Dashboard matches Route history and the data source', () => {
   useFixedClock()
+
+  it('filters every section to one truck, and back to all', async () => {
+    renderApp('/dashboard', dayScenario())
+    await screen.findByText('Distance today')
+    const truck = screen.getByLabelText('Truck')
+    await waitFor(() => expect(within(truck).getAllByRole('option')).toHaveLength(3))
+    await userEvent.selectOptions(truck, 'Car 01')
+
+    expect(cardValue('Distance today')).toHaveTextContent('64 km')
+    expect(cardValue('Distance today')?.nextSibling).toHaveTextContent('Car 01 64')
+    expect(cardValue('Trips today')).toHaveTextContent('2')
+    expect(cardValue('Signal gaps today')).toHaveTextContent('0')
+    const trucks = within(screen.getByRole('region', { name: 'Recent trips' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.querySelector('td')?.textContent)
+    expect(trucks).toEqual(['Car 01', 'Car 01'])
+    const chart = screen.getByRole('region', { name: 'Distance per day' })
+    expect(within(chart).queryByTitle(/^Car 02/)).toBeNull()
+    expect(within(screen.getByRole('region', { name: "Today's timeline" })).queryByText('Car 02')).toBeNull()
+
+    await userEvent.selectOptions(truck, 'All trucks')
+    expect(cardValue('Distance today')).toHaveTextContent('102 km')
+  })
+
+  it('shows an earlier day picked in the date field, then today again', async () => {
+    const monday = trip(CAR_1.id, localTime(7, 0, -3), localTime(8, 0, -3), { distanceM: 12_000 })
+    const today = trip(CAR_2.id, localTime(9, 0), localTime(10, 0), { distanceM: 30_000 })
+    renderApp('/dashboard', createFakeSource({ trips: [monday, today] }))
+    await screen.findByText('Distance today')
+    const date = screen.getByLabelText('Date')
+    expect(date).toHaveValue('2026-10-08')
+
+    fireEvent.change(date, { target: { value: '2026-10-05' } })
+    expect(await screen.findByText('Distance on Mon 5 Oct 2026')).toBeInTheDocument()
+    await waitFor(() => expect(cardValue('Distance on Mon 5 Oct 2026')).toHaveTextContent('12 km'))
+    expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
+    const strips = screen.getByRole('region', { name: 'Timeline, Mon 5 Oct 2026' })
+    expect(within(strips).getByText('Mon 5 Oct 2026, hour by hour')).toBeInTheDocument()
+    expect(within(strips).queryByText('Moving now')).toBeNull()
+    expect(screen.getByRole('table', { name: 'Distance driven per day over the 7 days to Mon 5 Oct 2026' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    expect(await screen.findByText('Distance, 7 days to Mon 5 Oct 2026')).toBeInTheDocument()
+
+    fireEvent.change(date, { target: { value: '2026-10-08' } })
+    expect(await screen.findByText('Distance, 7 days')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(cardValue('Distance today')).toHaveTextContent('30 km'))
+  })
+
+  it('treats a cleared or future date as today', async () => {
+    renderApp('/dashboard', createFakeSource())
+    await screen.findByText('Distance today')
+    const date = screen.getByLabelText('Date')
+    expect(date).toHaveAttribute('max', '2026-10-08')
+    fireEvent.change(date, { target: { value: '2026-10-05' } })
+    await screen.findByText('Distance on Mon 5 Oct 2026')
+    fireEvent.change(date, { target: { value: '' } })
+    expect(await screen.findByText('Distance today')).toBeInTheDocument()
+    fireEvent.change(date, { target: { value: '2026-12-01' } })
+    expect(screen.getByText('Distance today')).toBeInTheDocument()
+  })
 
   it('has the same totals as the source summary for every range', async () => {
     const source = createTestSource()

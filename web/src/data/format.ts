@@ -80,6 +80,21 @@ export function addDays(dayStart: number, n: number, tz: string = config.timezon
   return startOfLocalDay(p.year, p.month, p.day + n, tz)
 }
 
+/** The local day containing `t` as "2026-10-08", the value format of an <input type="date">. */
+export function toDateInput(t: number, tz: string = config.timezone): string {
+  const p = localParts(t, tz)
+  return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`
+}
+
+/** Start of the local day "2026-10-08" names, or null when the text is not a date (an emptied date input). */
+export function fromDateInput(value: string, tz: string = config.timezone): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) return null
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null
+  return startOfLocalDay(y, mo, d, tz)
+}
+
 /**
  * Instant of the local wall-clock `hour` (may be fractional, e.g. 6.5) on the local day containing `dayStart`.
  * DST-safe: the hour is a wall-clock hour, not `dayStart + hour * 3_600_000`.

@@ -15,6 +15,8 @@ import {
   formatHm,
   formatKmValue,
   formatShortDay,
+  fromDateInput,
+  toDateInput,
 } from '../../data/format'
 import { useCars, useLiveCars, useNow, useSignalGaps, useTrips, type Async } from '../../data/hooks'
 import type { Car, LiveCar, SignalGap, Summary, Trip } from '../../data/types'
@@ -23,9 +25,9 @@ import { stopsCount, totalStopMs, tripTimeRange, tripTitle } from '../shared/tri
 import { chartAxis } from './chartAxis'
 import styles from './Dashboard.module.css'
 
-type Range = 'today' | '7d' | '30d'
+type Range = 'day' | '7d' | '30d'
 
-const RANGE_DAYS: Record<Range, number> = { today: 1, '7d': 7, '30d': 30 }
+const RANGE_DAYS: Record<Range, number> = { day: 1, '7d': 7, '30d': 30 }
 const SERIES_COLORS = ['var(--blue)', 'var(--blue-light)']
 const CHART_DAYS = 7
 const PLOT_PX = 180 // height of .plot in the CSS module
@@ -41,6 +43,26 @@ const segClass = {
 
 const byCar = (trips: Trip[], carId: string) => trips.filter((t) => t.carId === carId)
 const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`
+
+/** What the filters picked: the range ends on `day` (start of a local day); `isToday` when that day is today. */
+interface Period {
+  range: Range
+  day: number
+  isToday: boolean
+}
+
+/** The same load with only the items `keep` lets through. */
+function filterAsync<T>(a: Async<T[]>, keep: (x: T) => boolean): Async<T[]> {
+  return a.status === 'ready' ? { status: 'ready', data: a.data.filter(keep) } : a
+}
+
+/** " today", ", 7 days" when the range ends today; " on Mon 5 Oct 2026", ", 7 days to Mon 5 Oct 2026" when it ends earlier. */
+function rangeSuffix({ range, day, isToday }: Period): string {
+  const s = strings().dashboard
+  if (isToday) return s.suffix[range === 'day' ? 'today' : range]
+  const label = formatDayLabel(day)
+  return range === 'day' ? s.suffixOn(label) : s.suffixTo(RANGE_DAYS[range], label)
+}
 
 /** Two loads as one: the first failure, else loading, else both results. Lets a section wait on only what it needs. */
 function join<A, B>(a: Async<A>, b: Async<B>): Async<[A, B]> {
@@ -74,7 +96,7 @@ function longestGapText(cars: Car[], gaps: SignalGap[], range: Range): string {
   if (gaps.length === 0) return s.none
   const g = gaps.reduce((a, b) => (b.durationMs > a.durationMs ? b : a))
   const name = cars.find((c) => c.id === g.carId)?.name ?? s.aCar
-  const when = range === 'today' ? formatClock(g.startTime) : `${formatShortDay(g.startTime)} ${formatClock(g.startTime)}`
+  const when = range === 'day' ? formatClock(g.startTime) : `${formatShortDay(g.startTime)} ${formatClock(g.startTime)}`
   return s.gapAt(name, formatDuration(g.durationMs), when)
 }
 
@@ -97,9 +119,9 @@ function Stat<T>(props: { label: string; hero?: boolean; state: Async<T>; show: 
   )
 }
 
-function StatCards({ range, cars, trips, gaps }: { range: Range; cars: Async<Car[]>; trips: Async<Trip[]>; gaps: Async<SignalGap[]> }) {
+function StatCards({ period, cars, trips, gaps }: { period: Period; cars: Async<Car[]>; trips: Async<Trip[]>; gaps: Async<SignalGap[]> }) {
   const s = useStrings().dashboard
-  const suffix = s.suffix[range]
+  const suffix = rangeSuffix(period)
   const tripState = join(cars, trips)
   const perCar = (t: Totals, carList: Car[], f: (s: Summary) => string) => carList.map((c, i) => `${c.name} ${f(t.perCar[i])}`).join(' · ')
   return (
@@ -132,7 +154,7 @@ function StatCards({ range, cars, trips, gaps }: { range: Range; cars: Async<Car
       <Stat
         label={s.signalGaps(suffix)}
         state={join(cars, gaps)}
-        show={([c, g]) => ({ value: String(g.length), detail: longestGapText(c, g, range) })}
+        show={([c, g]) => ({ value: String(g.length), detail: longestGapText(c, g, period.range) })}
       />
     </>
   )
@@ -144,7 +166,8 @@ function Bar({ meters, pxPerKm, color, title }: { meters: number; pxPerKm: numbe
   return <div title={title} className={`${styles.bar} ${zero ? styles.barZero : ''}`} style={{ height, background: color }} />
 }
 
-function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips: Async<Trip[]>; todayStart: number }) {
+function DistanceChart(props: { cars: Async<Car[]>; trips: Async<Trip[]>; colors: Map<string, string>; period: Period }) {
+  const { cars, trips, colors, period } = props
   const state = join(cars, trips)
   const s = useStrings().dashboard
   return (
@@ -153,9 +176,9 @@ function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips:
         <h2 className={styles.cardTitle}>{s.distancePerDayKm}</h2>
         {cars.status === 'ready' && (
           <div className={styles.legend}>
-            {cars.data.map((c, i) => (
+            {cars.data.map((c) => (
               <div key={c.id} className={styles.legendItem}>
-                <span className={styles.swatch} style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }} aria-hidden="true" />
+                <span className={styles.swatch} style={{ background: colors.get(c.id) }} aria-hidden="true" />
                 {c.name}
               </div>
             ))}
@@ -163,7 +186,7 @@ function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips:
         )}
       </div>
       {state.status === 'ready' ? (
-        <ChartPlot cars={state.data[0]} trips={state.data[1]} todayStart={todayStart} />
+        <ChartPlot cars={state.data[0]} trips={state.data[1]} colors={colors} period={period} />
       ) : (
         <AsyncNotice state={state as Async<never>} loading={s.loadingChart} />
       )}
@@ -171,8 +194,10 @@ function DistanceChart({ cars, trips, todayStart }: { cars: Async<Car[]>; trips:
   )
 }
 
-function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; todayStart: number }) {
-  const dayStarts = Array.from({ length: CHART_DAYS }, (_, i) => addDays(todayStart, i - (CHART_DAYS - 1)))
+function ChartPlot({ cars, trips, colors, period }: { cars: Car[]; trips: Trip[]; colors: Map<string, string>; period: Period }) {
+  const dayStarts = Array.from({ length: CHART_DAYS }, (_, i) => addDays(period.day, i - (CHART_DAYS - 1)))
+  // Only a chart that ends today has a "today, so far" bar; one ending on an earlier day is all whole days.
+  const todayStart = period.isToday ? period.day : null
   const series = cars.map((c) => distancePerDay(byCar(trips, c.id), dayStarts))
   const axis = chartAxis(Math.max(0, ...series.flat()) / 1000)
   const pxPerKm = PLOT_PX / axis.max
@@ -200,7 +225,7 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
                         key={c.id}
                         meters={series[ci][di]}
                         pxPerKm={pxPerKm}
-                        color={SERIES_COLORS[ci % SERIES_COLORS.length]}
+                        color={colors.get(c.id) ?? SERIES_COLORS[0]}
                         title={`${c.name}, ${formatDistance(series[ci][di])}${suffix}`}
                       />
                     ))}
@@ -220,7 +245,7 @@ function ChartPlot({ cars, trips, todayStart }: { cars: Car[]; trips: Trip[]; to
       </div>
       <div className={styles.srOnly}>
         <table>
-          <caption>{s.caption(CHART_DAYS)}</caption>
+          <caption>{period.isToday ? s.caption(CHART_DAYS) : s.captionTo(CHART_DAYS, formatDayLabel(period.day))}</caption>
           <thead>
             <tr>
               <th scope="col">{s.day}</th>
@@ -263,20 +288,24 @@ function HourStrips(props: {
   trips: Async<Trip[]>
   gaps: Async<SignalGap[]>
   live: Async<LiveCar[]>
-  todayStart: number
-  todayEnd: number
+  period: Period
   now: number
 }) {
-  const { cars, trips, gaps, live, todayStart, todayEnd, now } = props
+  const { cars, trips, gaps, live, period } = props
+  const dayStart = period.day
+  const dayEnd = dayBounds(dayStart).end
+  // An earlier day is over: draw it to its end, without live status or a "no signal since" tail.
+  const now = period.isToday ? props.now : dayEnd
+  const dayLabel = formatDayLabel(dayStart)
   const state = join(join(cars, trips), gaps)
   const s = useStrings()
   const axis: string[] = []
   for (let h = config.workdayStartHour; h <= config.workdayEndHour; h += AXIS_STEP_H) axis.push(hourLabel(h))
 
   return (
-    <Card as="section" ariaLabel={s.dashboard.timeline} className={styles.chartCard}>
+    <Card as="section" ariaLabel={period.isToday ? s.dashboard.timeline : s.dashboard.timelineDay(dayLabel)} className={styles.chartCard}>
       <div className={styles.cardHead}>
-        <h2 className={styles.cardTitle}>{s.dashboard.hourByHour}</h2>
+        <h2 className={styles.cardTitle}>{period.isToday ? s.dashboard.hourByHour : s.dashboard.hourByHourDay(dayLabel)}</h2>
         <div className={styles.legend}>
           <div className={styles.legendItem}>
             <span className={styles.swatch} style={{ background: 'var(--blue)' }} aria-hidden="true" />
@@ -296,13 +325,13 @@ function HourStrips(props: {
       {state.status !== 'ready' && <AsyncNotice state={state as Async<never>} loading={s.dashboard.loadingTimeline} />}
       {state.status === 'ready' &&
         state.data[0][0].map((c) => {
-          const liveCar = live.status === 'ready' ? live.data.find((l) => l.car.id === c.id) : undefined
+          const liveCar = period.isToday && live.status === 'ready' ? live.data.find((l) => l.car.id === c.id) : undefined
           // A car with no signal right now has an open "no fix since" tail that is not in the gap list.
           const open = liveCar ? openSignalGap(c.id, liveCar.position, now) : null
           const segments = buildHourStrip({
-            dayStart: todayStart,
+            dayStart,
             now,
-            trips: byCar(state.data[0][1], c.id).filter((t) => t.startTime < todayEnd && (t.endTime ?? now) > todayStart),
+            trips: byCar(state.data[0][1], c.id).filter((t) => t.startTime < dayEnd && (t.endTime ?? now) > dayStart),
             gaps: [...state.data[1].filter((g) => g.carId === c.id), ...(open ? [open] : [])],
           })
           const status = liveStatusText(liveCar)
@@ -312,7 +341,11 @@ function HourStrips(props: {
                 <span className={styles.stripName}>{c.name}</span>
                 {status && <span style={{ color: status.color, fontWeight: 700 }}>{status.text}</span>}
               </div>
-              <div className={styles.strip} role="img" aria-label={s.dashboard.stripLabel(c.name, describeStrip(segments, now))}>
+              <div className={styles.strip} role="img" aria-label={
+                  period.isToday
+                    ? s.dashboard.stripLabel(c.name, describeStrip(segments, now))
+                    : s.dashboard.stripLabelDay(c.name, dayLabel, describeStrip(segments, now))
+                }>
                 {segments.map((seg, i) => (
                   <div key={i} title={seg.title} className={segClass[seg.kind]} style={{ width: `${seg.widthPct}%` }} />
                 ))}
@@ -384,7 +417,7 @@ function TripsTable(props: { range: Range; cars: Async<Car[]>; trips: Async<Trip
                   <tr key={r.id}>
                     <td className={styles.carCell}>{ready[0][0].find((c) => c.id === r.carId)?.name ?? r.carId}</td>
                     <td>{tripTitle(r)}</td>
-                    <td className={styles.monoCell}>{tripTimeRange(r, range !== 'today')}</td>
+                    <td className={styles.monoCell}>{tripTimeRange(r, range !== 'day')}</td>
                     <td className={`${styles.monoCell} ${styles.num}`}>{formatDistance(r.distanceM)}</td>
                     <td className={`${styles.monoCell} ${styles.num}`}>{formatDuration(r.drivingMs)}</td>
                     <td className={`${styles.monoCell} ${styles.num}`}>{stopsCount(r)}</td>
@@ -403,20 +436,91 @@ function TripsTable(props: { range: Range; cars: Async<Car[]>; trips: Async<Trip
   )
 }
 
+function Filters(props: {
+  cars: Async<Car[]>
+  carId: string | null
+  onCar: (id: string | null) => void
+  period: Period
+  today: number
+  onDay: (day: number) => void
+  onRange: (range: Range) => void
+}) {
+  const { cars, carId, onCar, period, today, onDay, onRange } = props
+  const s = useStrings().dashboard
+  const truckId = useId()
+  const dateId = useId()
+  return (
+    <div role="group" aria-label={s.filters} className={styles.filters}>
+      <div className={styles.field}>
+        <label htmlFor={truckId}>{s.truck}</label>
+        <select id={truckId} value={carId ?? ''} onChange={(e) => onCar(e.target.value || null)}>
+          <option value="">{s.allTrucks}</option>
+          {cars.status === 'ready' &&
+            cars.data.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+        </select>
+      </div>
+      <div className={styles.field}>
+        <label htmlFor={dateId}>{s.date}</label>
+        <input
+          id={dateId}
+          type="date"
+          value={toDateInput(period.day)}
+          max={toDateInput(today)}
+          onChange={(e) => {
+            // Emptying the field (the browser's clear button) means today; a later day than today is not data yet.
+            const day = fromDateInput(e.target.value)
+            onDay(day === null || day > today ? today : day)
+          }}
+        />
+      </div>
+      <SegmentedControl
+        label={s.range}
+        value={period.range}
+        onChange={onRange}
+        options={[
+          { value: 'day', label: period.isToday ? s.today : s.oneDay },
+          { value: '7d', label: s.days7 },
+          { value: '30d', label: s.days30 },
+        ]}
+      />
+    </div>
+  )
+}
+
 export function Dashboard() {
-  const [range, setRange] = useState<Range>('today')
+  const [range, setRange] = useState<Range>('day')
+  const [pickedDay, setPickedDay] = useState<number | null>(null) // null = today, and stays today past midnight
+  const [pickedCar, setPickedCar] = useState<string | null>(null) // null = all trucks
   const s = useStrings().dashboard
   const now = useNow()
   const today = dayBounds(now)
-  const rangeFrom = addDays(today.start, 1 - RANGE_DAYS[range])
-  const weekFrom = addDays(today.start, 1 - CHART_DAYS)
+  const day = pickedDay !== null && pickedDay < today.start ? pickedDay : today.start
+  const period: Period = { range, day, isToday: day === today.start }
+  const dayEnd = dayBounds(day).end
+  const rangeFrom = addDays(day, 1 - RANGE_DAYS[range])
+  const weekFrom = addDays(day, 1 - CHART_DAYS)
 
-  const cars = useCars()
+  const allCars = useCars()
   const live = useLiveCars()
-  const rangeTrips = useTrips(null, rangeFrom, today.end)
-  const rangeGaps = useSignalGaps(null, rangeFrom, today.end)
-  const weekTrips = useTrips(null, weekFrom, today.end)
-  const todayGaps = useSignalGaps(null, today.start, today.end)
+  const rangeTripsAll = useTrips(null, rangeFrom, dayEnd)
+  const rangeGapsAll = useSignalGaps(null, rangeFrom, dayEnd)
+  const weekTripsAll = useTrips(null, weekFrom, dayEnd)
+  const dayGapsAll = useSignalGaps(null, day, dayEnd)
+
+  // The truck filter works on loaded data, so switching trucks is instant. A truck that was removed falls back to all.
+  const carId = allCars.status === 'ready' && allCars.data.some((c) => c.id === pickedCar) ? pickedCar : null
+  const shown = <T extends { carId: string }>(a: Async<T[]>) => (carId ? filterAsync(a, (x) => x.carId === carId) : a)
+  const cars = carId ? filterAsync(allCars, (c) => c.id === carId) : allCars
+  const rangeTrips = shown(rangeTripsAll)
+  const rangeGaps = shown(rangeGapsAll)
+  const weekTrips = shown(weekTripsAll)
+  const dayGaps = shown(dayGapsAll)
+  // Colours follow the truck, not its place in the filtered list, so a truck keeps its colour when filtered.
+  const colors = new Map((allCars.status === 'ready' ? allCars.data : []).map((c, i) => [c.id, SERIES_COLORS[i % SERIES_COLORS.length]]))
 
   return (
     <main className={styles.main}>
@@ -425,25 +529,24 @@ export function Dashboard() {
           <h1>{s.title}</h1>
           <div className={styles.date}>{s.asOf(formatDayLabel(now), formatClock(now))}</div>
         </div>
-        <SegmentedControl
-          label={s.range}
-          value={range}
-          onChange={setRange}
-          options={[
-            { value: 'today', label: s.today },
-            { value: '7d', label: s.days7 },
-            { value: '30d', label: s.days30 },
-          ]}
+        <Filters
+          cars={allCars}
+          carId={carId}
+          onCar={setPickedCar}
+          period={period}
+          today={today.start}
+          onDay={(d) => setPickedDay(d >= today.start ? null : d)}
+          onRange={setRange}
         />
       </div>
 
       <section aria-label={s.totals} className={styles.stats}>
-        <StatCards range={range} cars={cars} trips={rangeTrips} gaps={rangeGaps} />
+        <StatCards period={period} cars={cars} trips={rangeTrips} gaps={rangeGaps} />
       </section>
 
       <div className={styles.row}>
-        <DistanceChart cars={cars} trips={weekTrips} todayStart={today.start} />
-        <HourStrips cars={cars} trips={weekTrips} gaps={todayGaps} live={live} todayStart={today.start} todayEnd={today.end} now={now} />
+        <DistanceChart cars={cars} trips={weekTrips} colors={colors} period={period} />
+        <HourStrips cars={cars} trips={weekTrips} gaps={dayGaps} live={live} period={period} now={now} />
       </div>
 
       <TripsTable range={range} cars={cars} trips={rangeTrips} gaps={rangeGaps} now={now} />
